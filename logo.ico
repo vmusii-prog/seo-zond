@@ -1,0 +1,152 @@
+
+    <!doctype html>
+    <html lang='ru' >
+      <head>
+        <meta charset='utf-8' />
+        <title data-rh="true"></title>
+        
+        
+
+        <link data-chunk="spa_entry" rel="stylesheet" href="https://shafa.c.prom.st/build/css/spa_entry.f09e97f198b11eae4121.css">
+<link data-chunk="pages-NotFoundPage" rel="stylesheet" href="https://shafa.c.prom.st/build/commons.0115c22dd7aa845f3d2e.css">
+
+        <link rel="preload" as="script" href="https://shafa.c.prom.st/build/spa_entry_runtime.b68fc67e66774bc4d0f8.js"><link rel="preload" as="script" href="https://shafa.c.prom.st/build/211.140bf31f1e39bad90b9e.js"><link rel="preload" as="script" href="https://shafa.c.prom.st/build/spa_entry.aaa0cf9ba262ed716fcf.js"><link rel="preload" as="script" href="https://shafa.c.prom.st/build/locales-web-ru-po-json.2cb83f77d9e5550cfe14.js"><link rel="preload" as="script" href="https://shafa.c.prom.st/build/commons.5437dc08169320c70d0a.js">
+
+        
+    <script type="text/javascript">
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+  
+        
+    <script type="text/javascript">
+      !function(t, e, c, n) {
+        // Fix naming (client will be uploaded to _sc variable, link this variable with esTrackingClient variable)
+        // Currently _sc is undefined, so need to make empty object for link
+        window._sc = {};
+        window.esTrackingClient = _sc;
+        var s = e.createElement(c);
+        s.async = 1, s.src = "https://script.esputnik.com/" + n + "/sc.js";
+        var r = e.scripts[0];
+        r.parentNode.insertBefore(s, r)
+      }(window, document, 'script', "9FEF59165B1247659D2A32CCAF05E7A1");
+    </script>
+  
+        
+    <script type="text/javascript">
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+        document,'script','https://connect.facebook.net/en_US/fbevents.js');
+
+      window.addEventListener('load', function() {
+        fbq('init', `1725697687474407`);
+        fbq('track', 'PageView');
+      });
+    </script>
+
+    <noscript>
+      <img
+        alt="-"
+        height="1"
+        width="1"
+        style="display:none"
+        src="https://www.facebook.com/tr?id=1725697687474407&ev=PageView&noscript=1"
+      />
+    </noscript>
+  
+        
+    <script type="text/javascript">
+      (function (w,d,dn,t){w[dn]=w[dn]||[];w[dn].push({eventType:'init',value:t,dc:''});
+        var f=d.getElementsByTagName('script')[0],c=d.createElement('script');c.async=true;
+        c.src='https://tags.creativecdn.com/Ucd0Z4LT2bTI0vpzr3aE.js';
+        f.parentNode.insertBefore(c,f);})(window,document,'rtbhEvents','Ucd0Z4LT2bTI0vpzr3aE');
+    </script>
+  
+        
+      </head>
+
+      <body >
+        
+    <script type="text/javascript">
+      window.clerkStats = [];
+      window.CLERK_CONFIG = {
+        endpointUrl: "https://tracker.shafa.ua/endpoint",
+        mirrorDimensions: [
+        'controller',
+        'ab_test',
+        'vid',
+      ],
+        complexDimensions: [],
+      };
+    </script>
+  
+
+        <div id='app'></div>
+
+        <script type="application/javascript">
+          window.BASE_TEMPLATE_SOURCE = 'ssr'
+          window.IS_SPA_PAGE = true;
+          window.__APOLLO_STATE__ = {"Region:uk":{"__typename":"Region","id":"uk","currencyName":"грн","phoneCode":"380","phoneLength":10,"phoneMaxLength":12,"phoneCheckRegexp":"^((\\+38)|(38)|8)?(0\\d{9})$"},"ROOT_QUERY":{"__typename":"Query","region":{"__ref":"Region:uk"},"viewer":null,"me":null,"settings":{"__typename":"GlobalSettingsType","featureFlags":{"__typename":"FeatureFlagsType","multiplePriceChangeEnabled":true,"splitRefundEnabled":true,"schoolSaleEnabled":false,"enableDiscountPagePersonalized":true,"staticABTestFlag":false,"checkQuantityForNewState":false,"SHAF18704NewTopProductsAlgorithm":true,"SHAF19305NewBuyerAb":true,"SHAF19515NewPhoneNumberReveal":true,"SHAF19434GoogleOneTapLoginEnabled":false,"SHAF20278CheckoutRequiredEmailEnabled":false,"SHAF21020OrderAppPayEnabled":true,"SHAF21020SmartAppPayEnabled":true,"SHAF21020BalanceAppPayEnabled":true,"SHAF21020PromotionAppPayEnabled":true,"SHAF21587ConnectiveOneChatBotEnabled":true,"SHAF21587TelegramEnabled":false,"SHAF21349QuickFiltersEnabled":true,"SHAF21602NewSizes":true,"SHAF22651SellerVerification":true,"SHAF22314WebToAppSales":false,"SHAF23971WebToAppFreeDeliveryEnabled":false,"SHAF22681SameProductsEnabled":true,"SHAF23027ProductFormImport":true,"SHAF23193ProductDetailsSizeTipEnabled":true,"SHAF23002WebToAppChats":true,"SHAF23627SmartCheckoutEnabled":false,"SHAF23955SellerBadge":false,"SHAF23215NewOrderPurchaseWithTokenEnabled":true,"SHAF23932SyncPromProductsEnabled":false}}}};
+          window.__APP_CONTEXT__ = {"isBot":false,"kayakoEnabled":false,"isOutlet":false};
+        </script>
+
+
+        <script id="__LOADABLE_REQUIRED_CHUNKS__" type="application/json">[2568,4223]</script><script id="__LOADABLE_REQUIRED_CHUNKS___ext" type="application/json">{"namedChunks":["locales-web-ru-po-json","pages-NotFoundPage"]}</script>
+<script async data-chunk="spa_entry" src="https://shafa.c.prom.st/build/spa_entry_runtime.b68fc67e66774bc4d0f8.js"></script>
+<script async data-chunk="spa_entry" src="https://shafa.c.prom.st/build/211.140bf31f1e39bad90b9e.js"></script>
+<script async data-chunk="spa_entry" src="https://shafa.c.prom.st/build/spa_entry.aaa0cf9ba262ed716fcf.js"></script>
+<script async data-chunk="locales-web-ru-po-json" src="https://shafa.c.prom.st/build/locales-web-ru-po-json.2cb83f77d9e5550cfe14.js"></script>
+<script async data-chunk="pages-NotFoundPage" src="https://shafa.c.prom.st/build/commons.5437dc08169320c70d0a.js"></script>
+
+        
+    <script type="application/ld+json">
+      {
+        "@context": "http://schema.org",
+        "@type":"Organization",
+        "brand":"Shafa",
+        "logo": "",
+        "name" :"Shafa.ua",
+        "alternateName" :"Shafa",
+        "url" :"http://shafa.ua",
+        "sameAs" :[
+        "https://www.instagram.com/shafaua/",
+        "https://www.facebook.com/shafa.ua/",
+        "https://twitter.com/shafaua",
+        "https://www.youtube.com/channel/UCWn_Jh5KFT_EImWHt7oCGDg"
+        ],
+        "department" :[
+            {
+                "@context": "http://schema.org",
+                "@type": "Organization",
+                "location": {
+                    "@type": "Place",
+                    "address": {
+                        "@type": "PostalAddress",
+                        "addressLocality": "Київ",
+                        "streetAddress": "вул. Харківське шосе, 201-203"
+                    }
+                }
+            }
+        ]
+      }
+    </script>
+  
+        
+    <script type="text/javascript">
+      (function(d) {
+        var f = d.createElement('iframe');
+        f.id = 'clerk_iframe';
+        f.src = 'https://clerk.c.prom.st/v4.3.2/iframe.html';
+        f.style.display = "none";
+        d.head.appendChild(f);
+      })(document);
+    </script>
+
+    <script type="text/javascript" src="https://clerk.c.prom.st/v4.3.2/bare.js" defer></script>
+
+      </body>
+    </html>
+  

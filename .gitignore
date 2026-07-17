@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Application Data
+settings.json
+startup.log
+*.shafa
+
+# OS generated files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEO ZOND</title>
+    <!-- Tailwind CSS (Local) -->
+    <script src="js/tailwind.js"></script>
+    <!-- Alpine.js (Local) -->
+    <script defer src="js/alpine.js"></script>
+    <!-- Phosphor Icons (Local) -->
+    <link rel="stylesheet" href="phosphor/regular/style.css">
+    <link rel="stylesheet" href="phosphor/thin/style.css">
+    <link rel="stylesheet" href="phosphor/light/style.css">
+    <link rel="stylesheet" href="phosphor/bold/style.css">
+    <link rel="stylesheet" href="phosphor/fill/style.css">
+    <link rel="stylesheet" href="phosphor/duotone/style.css">
+    <!-- Marked (Local) -->
+    <script src="js/marked.js"></script>
+    
+    <style>
+        :root {
+            --bg-body: #f3f4f6;
+            --bg-panel: #ffffff;
+            --border-color: #d1d5db;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --table-header: #f9fafb;
+            --table-border: #e5e7eb;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 13px;
+            overflow: hidden;
+        }
+        
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: var(--bg-body); border-left: 1px solid var(--border-color); }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 0px; border: 2px solid var(--bg-body); }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .brand-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* Excel-like table */
+        table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+        th, td { 
+            border: 1px solid var(--table-border); 
+            padding: 4px 8px; 
+            text-overflow: ellipsis; 
+            overflow: hidden; 
+            white-space: nowrap; 
+            font-size: 12px;
+        }
+        th { 
+            background: var(--table-header); 
+            font-weight: 600; 
+            color: var(--text-main); 
+            text-align: left;
+            position: sticky; 
+            top: 0; 
+            z-index: 10;
+            border-bottom: 2px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+        }
+        th:hover { background-color: #f1f5f9; }
+        th .sort-icon { display: inline-block; width: 14px; text-align: center; color: #94a3b8; font-size: 10px; margin-left: 4px; }
+        th.active-sort .sort-icon { color: var(--accent); font-weight: bold; }
+        tr:nth-child(even) { background-color: #fcfcfc; }
+        tr:hover { background-color: #eef2ff; }
+
+        .resizer {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 5px;
+            cursor: col-resize;
+            user-select: none;
+            height: 100%;
+        }
+        .resizer:hover { background-color: var(--accent); opacity: 0.5; }
+        td { cursor: default; }
+        td.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+        .btn-primary {
+            background-color: var(--accent);
+            color: white;
+            border: 1px solid var(--accent-hover);
+            transition: background 0.1s;
+        }
+        .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
+        .btn-primary:active:not(:disabled) { background-color: #1e40af; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-secondary {
+            background-color: #f3f4f6;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+        }
+        .btn-secondary:hover { background-color: #e5e7eb; }
+
+        .input-box {
+            border: 1px solid var(--border-color);
+            border-radius: 2px;
+            padding: 4px 8px;
+            font-size: 13px;
+        }
+        .table-container td {
+            padding: 4px 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+            font-size: 11px;
+            border-bottom: 1px solid #edf2f7;
+            user-select: none;
+            transition: background-color 0.15s;
+        }
+        .truncate-cell {
+            max-height: 48px;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .input-box:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+
+        .markdown-body { font-size: 13px; line-height: 1.5; }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 { font-weight: bold; margin-top: 1em; margin-bottom: 0.5em; }
+        .markdown-body ul { list-style-type: square; padding-left: 20px; }
+        
+        .stat-box { border-right: 1px solid var(--border-color); padding: 0 15px; }
+        .stat-box:last-child { border-right: none; }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col" x-data="appData()" x-init="initApp()">
+
+    <!-- Глобальний Екран Завантаження при запуску -->
+    <div x-show="isLoading" 
+         class="fixed inset-0 bg-gray-50 z-50 flex flex-col items-center justify-center text-slate-800 select-none"
+         style="z-index: 99999;"
+         x-transition:leave="transition ease-in duration-500 transform opacity-0">
+        <div class="w-96 text-center px-6">
+            <!-- Glowing title -->
+            <div class="brand-text text-4xl mb-2 font-black tracking-widest animate-pulse filter drop-shadow-[0_0_8px_rgba(59,130,246,0.3)]">
+                SEO ZOND
+            </div>
+            <div class="text-[10px] text-slate-500 mb-8 uppercase tracking-widest font-semibold">
+                Налаштування додатка
+            </div>
+            
+            <!-- Spinner -->
+            <div class="relative w-16 h-16 mx-auto mb-8">
+                <div class="absolute inset-0 rounded-full border-4 border-slate-200"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-t-blue-600 border-r-purple-600 animate-spin"></div>
+            </div>
+
+            <!-- Progress bar -->
+            <div class="h-2 w-full bg-gray-200 rounded-full overflow-hidden mb-3 shadow-inner">
+                <div class="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 transition-all duration-150 ease-out"
+                     :style="`width: ${loadingProgress}%`"></div>
+            </div>
+            
+            <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1 px-0.5">
+                <span x-text="loadingText" class="truncate max-w-[280px]"></span>
+                <span class="font-bold text-slate-700" x-text="`${loadingProgress}%`"></span>
+            </div>
+            
+            <div class="text-[10px] text-slate-400 italic mt-6 leading-relaxed">
+                Зачекайте, будь ласка. Підвантажуємо модулі.
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Toolbar -->
+    <header class="bg-white border-b border-gray-300 flex flex-col z-20">
+        <div class="h-12 flex items-center justify-between px-4">
+            <div class="flex items-center gap-3">
+                <div class="brand-text">SEO ZOND</div>
+            </div>
+            
+            <div class="flex items-center gap-1">
+                <button @click="openHelp()" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-question"></i> Довідка</button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button @click="openSettings('spider')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-bug"></i> Правила Spider</button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button @click="openSettings('bot')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-robot"></i> Бот/Cookie</button>
+                <button @click="openSettings('types')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-files"></i> Типи</button>
+                <button @click="openSettings('lang')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-translate"></i> Мови</button>
+                <button @click="openSettings('xpath')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-code"></i> XPath / SEO</button>
+                <button @click="openSettings('images')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-image"></i> Зображення</button>
+                <button @click="openSettings('speed')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-gauge"></i> Ресурси</button>
+                <button @click="openSettings('api')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-sparkle"></i> API ШІ</button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button @click="openSettings('serpstat')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-chart-line-up"></i> Serpstat</button>
+            </div>
+        </div>
+        
+        <!-- Controls Bar -->
+        <div class="h-14 bg-gray-50 border-t border-gray-200 px-4 flex items-center gap-4 no-drag">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-gray-600">Режим:</span>
+                <select x-model="settings.crawlMode" class="input-box bg-white font-medium" :disabled="status === 'running'">
+                    <option value="spider">Spider (Автоматично)</option>
+                    <option value="list">Список (Тільки задані URL)</option>
+                </select>
+            </div>
+
+            <div class="flex-1 flex items-center gap-2">
+                <template x-if="settings.crawlMode === 'spider'">
+                    <input type="text" x-model="startUrl" class="input-box w-full" placeholder="Введіть початковий URL (напр. https://shafa.ua/)" :disabled="status === 'running'" spellcheck="false">
+                </template>
+                <template x-if="settings.crawlMode === 'list'">
+                    <div class="flex-1 flex items-center gap-2">
+                        <textarea x-model="urlList" class="input-box w-full h-8 resize-none py-1.5 leading-tight" placeholder="Введіть URL через новий рядок..." :disabled="status === 'running'" spellcheck="false"></textarea>
+                        <button @click="importFromFile()" class="btn-secondary px-3 py-1.5 rounded text-xs" :disabled="status === 'running'" title="Імпорт з файлу"><i class="ph ph-folder-open"></i></button>
+                    </div>
+                </template>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button @click="startScan()" :disabled="status === 'running'" class="btn-primary px-6 py-1.5 rounded text-xs font-semibold flex items-center gap-2">
+                    <i class="ph" :class="status === 'running' ? 'ph-spinner animate-spin' : 'ph-play'"></i> Start
+                </button>
+                <button @click="togglePause()" :disabled="status !== 'running' && status !== 'paused'" class="btn-secondary px-6 py-1.5 rounded text-xs font-semibold flex items-center gap-2 hover:bg-yellow-50 hover:text-yellow-700 hover:border-yellow-400">
+                    <i class="ph-fill" :class="status === 'paused' ? 'ph-play' : 'ph-pause'"></i> <span x-text="status === 'paused' ? 'Продовжити' : 'Пауза'"></span>
+                </button>
+                <button @click="stopScan()" :disabled="status !== 'running' && status !== 'paused'" class="btn-secondary px-6 py-1.5 rounded text-xs font-semibold flex items-center gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-300">
+                    <i class="ph-fill ph-stop"></i> Stop
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- Center Panel: Data Table & Stats -->
+        <div class="flex-1 flex flex-col min-w-0 border-r border-gray-300 bg-white">
+            
+            <!-- Quick Stats Strip -->
+            <div class="h-10 border-b border-gray-300 bg-gray-50 flex items-center px-4 text-xs font-medium text-gray-700">
+                <div class="stat-box flex items-center gap-2"><span>Черга:</span> <span class="font-bold text-gray-900" x-text="stats.total">0</span></div>
+                <div class="stat-box flex items-center gap-2"><span>Відскановано:</span> <span class="font-bold text-blue-600" x-text="stats.processed">0</span></div>
+                <div class="stat-box flex items-center gap-2"><span>Помилки:</span> <span class="font-bold text-red-600" x-text="stats.errors">0</span></div>
+                <div class="stat-box flex items-center gap-2"><span>Редиректи:</span> <span class="font-bold text-orange-600" x-text="stats.redirects">0</span></div>
+                <div class="stat-box flex items-center gap-2"><span>NoIndex:</span> <span class="font-bold text-purple-600" x-text="stats.noindex">0</span></div>
+                
+                <div class="flex-1 flex justify-end gap-2">
+                    <button @click="loadProject()" :disabled="status === 'running'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-folder-open"></i> Проект</button>
+                    <button @click="saveProject()" :disabled="status === 'running' || results.length === 0" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-floppy-disk"></i> Зберегти</button>
+                    <div class="w-px h-4 bg-gray-300 mx-1 self-center"></div>
+                    <button @click="exportCSV()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-export"></i> CSV</button>
+                    <button @click="exportExcel()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-file-xls"></i> Excel</button>
+                </div>
+            </div>
+
+            <!-- Export Progress Modal -->
+            <div x-show="exportStatus === 'running'" class="absolute inset-0 bg-white/80 z-20 flex flex-col items-center justify-center backdrop-blur-sm" style="display: none;">
+                <div class="bg-white border border-blue-200 shadow-xl rounded-lg p-6 flex flex-col items-center w-80">
+                    <i class="ph ph-spinner animate-spin text-4xl text-blue-600 mb-4"></i>
+                    <h3 class="text-sm font-bold text-gray-800 mb-1">Збереження файлу...</h3>
+                    <p class="text-xs text-gray-500 mb-3" x-text="exportMessage"></p>
+                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                        <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" :style="`width: ${exportPercent}%`"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="h-1 w-full bg-gray-200">
+                <div class="h-full bg-blue-600 transition-all duration-300" :style="`width: ${stats.total > 0 ? (stats.processed / stats.total * 100) : 0}%`"></div>
+            </div>
+
+            <!-- Search Bar (Ctrl+F) -->
+            <div x-show="showSearch" x-transition class="bg-blue-50 border-b border-blue-200 px-4 py-2 flex items-center gap-2">
+                <i class="ph ph-magnifying-glass text-blue-500"></i>
+                <input type="text" x-model="searchQuery" x-ref="searchInput" class="input-box flex-1 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Пошук по таблиці (текст або URL)..." @keydown.escape="showSearch = false; searchQuery = ''">
+                <button @click="showSearch = false; searchQuery = ''" class="text-gray-500 hover:text-red-500 px-2"><i class="ph ph-x font-bold"></i></button>
+            </div>
+            
+            <!-- Data Table -->
+            <div class="flex-1 overflow-auto relative">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 40px; text-align: center;">#</th>
+                            <th style="width: 300px;" @click="sortBy('url')" :class="{'active-sort': sortKey === 'url'}">Адреса (URL)<span class="sort-icon" x-text="getSortIcon('url')"></span></th>
+                            <th style="width: 80px; text-align: center;" @click="sortBy('status')" :class="{'active-sort': sortKey === 'status'}">Статус<span class="sort-icon" x-text="getSortIcon('status')"></span></th>
+                            <th style="width: 250px;" @click="sortBy('redirect')" :class="{'active-sort': sortKey === 'redirect'}">Редирект<span class="sort-icon" x-text="getSortIcon('redirect')"></span></th>
+                            <th style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
+                            <th style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
+                            <th style="width: 250px;" @click="sortBy('canonical')" :class="{'active-sort': sortKey === 'canonical'}">Canonical<span class="sort-icon" x-text="getSortIcon('canonical')"></span></th>
+                            <th style="width: 250px;" @click="sortBy('h1')" :class="{'active-sort': sortKey === 'h1'}">H1<span class="sort-icon" x-text="getSortIcon('h1')"></span></th>
+                            <th style="width: 60px; text-align: center;" @click="sortBy('depth')" :class="{'active-sort': sortKey === 'depth'}">Глибина<span class="sort-icon" x-text="getSortIcon('depth')"></span></th>
+                            <th style="width: 120px;" @click="sortBy('type')" :class="{'active-sort': sortKey === 'type'}">Тип<span class="sort-icon" x-text="getSortIcon('type')"></span></th>
+                            <th style="width: 70px; text-align: center;" @click="sortBy('noindex')" :class="{'active-sort': sortKey === 'noindex'}">NoIndex<span class="sort-icon" x-text="getSortIcon('noindex')"></span></th>
+                            <th style="width: 60px; text-align: center;" @click="sortBy('language')" :class="{'active-sort': sortKey === 'language'}">Мова<span class="sort-icon" x-text="getSortIcon('language')"></span></th>
+                            <template x-if="settings.parseImages">
+                                <th style="width: 80px; text-align: center;" @click="sortBy('img_total')" :class="{'active-sort': sortKey === 'img_total'}">Зобр. Всього<span class="sort-icon" x-text="getSortIcon('img_total')"></span></th>
+                            </template>
+                            <template x-if="settings.parseImages">
+                                <th style="width: 80px; text-align: center;" @click="sortBy('img_no_alt')" :class="{'active-sort': sortKey === 'img_no_alt'}">Без ALT<span class="sort-icon" x-text="getSortIcon('img_no_alt')"></span></th>
+                            </template>
+                            <template x-if="settings.parseImages">
+                                <th style="width: 80px; text-align: center;" @click="sortBy('img_broken')" :class="{'active-sort': sortKey === 'img_broken'}">Биті Зобр.<span class="sort-icon" x-text="getSortIcon('img_broken')"></span></th>
+                            </template>
+                            <template x-if="settings.parseImages">
+                                <th style="width: 80px; text-align: center;" @click="sortBy('img_external')" :class="{'active-sort': sortKey === 'img_external'}">Зовнішні<span class="sort-icon" x-text="getSortIcon('img_external')"></span></th>
+                            </template>
+                            <template x-if="settings.seoRule && settings.seoRule.value">
+                                <th style="width: 80px; text-align: center;">SEO Текст</th>
+                            </template>
+                            <template x-if="settings.seoRule && settings.seoRule.value">
+                                <th style="width: 80px; text-align: center;">Символів</th>
+                            </template>
+                            <template x-for="(xp, i) in settings.xpaths" :key="i">
+                                <th style="width: 150px;" x-text="xp.name || `XPath ${i+1}`"></th>
+                            </template>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="(item, index) in filteredAndSortedResults" :key="item.url || index">
+                            <tr>
+                                <td style="text-align: center; color: var(--text-muted);" x-text="index + 1"></td>
+                                <td><div class="truncate-cell" x-text="item.url" :title="item.url"></div></td>
+                                <td style="text-align: center;">
+                                    <span :class="item.status == 200 ? 'text-green-600 font-medium' : 'text-red-600 font-medium'" x-text="item.status"></span>
+                                </td>
+                                <td><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
+                                <td><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
+                                <td><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
+                                <td><div class="truncate-cell" x-text="item.canonical" :title="item.canonical"></div></td>
+                                <td><div class="truncate-cell" x-text="item.h1" :title="item.h1"></div></td>
+                                <td style="text-align: center;" x-text="item.depth"></td>
+                                <td x-text="item.type"></td>
+                                <td style="text-align: center;" x-text="item.noindex"></td>
+                                <td style="text-align: center;" x-text="item.lang"></td>
+                                <template x-if="settings.parseImages">
+                                    <td style="text-align: center;" x-text="item.img_total"></td>
+                                </template>
+                                <template x-if="settings.parseImages">
+                                    <td style="text-align: center;"><div class="truncate-cell" x-text="item.img_no_alt" :title="(item.no_alt_urls || []).join('\n')"></div></td>
+                                </template>
+                                <template x-if="settings.parseImages">
+                                    <td style="text-align: center;"><div class="truncate-cell" x-text="item.img_broken" :title="(item.broken_urls || []).join('\n')"></div></td>
+                                </template>
+                                <template x-if="settings.parseImages">
+                                    <td style="text-align: center;"><div class="truncate-cell" x-text="item.img_external" :title="(item.external_urls || []).join('\n')"></div></td>
+                                </template>
+                                <template x-for="(xp, i) in settings.xpaths" :key="i">
+                                    <td>
+                                        <div class="truncate-cell" x-text="item[xp.name || `XPath ${i+1}`]" :title="item[xp.name || `XPath ${i+1}`]"></div>
+                                    </td>
+                                </template>
+                            </tr>
+                        </template>
+                        <tr x-show="results.length === 0">
+                            <td colspan="20" class="text-center py-8 text-gray-400">
+                                Немає даних для відображення. Натисніть Start для сканування.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="h-6 bg-gray-100 border-t border-gray-300 flex items-center px-4 text-[11px] text-gray-500">
+                <span x-text="status === 'running' ? 'Статус: Сканування...' : 'Статус: Готово'"></span>
+            </div>
+        </div>
+
+        <!-- Right Panel: AI Analytics -->
+        <div :class="geminiCollapsed ? 'w-10' : 'w-80'" class="bg-gray-50 flex flex-col shrink-0 border-l border-white shadow-[-2px_0_5px_rgba(0,0,0,0.02)] relative z-10 transition-all duration-300">
+            <!-- Collapse Button -->
+            <button @click="geminiCollapsed = !geminiCollapsed" class="absolute -left-3.5 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full w-7 h-7 flex items-center justify-center shadow-md hover:bg-gray-50 z-20 text-gray-500 cursor-pointer">
+                <i class="ph text-sm" :class="geminiCollapsed ? 'ph-caret-left' : 'ph-caret-right'"></i>
+            </button>
+            
+            <!-- Collapsed Vertical Text -->
+            <div x-show="geminiCollapsed" class="flex flex-col h-full items-center justify-center w-full cursor-pointer hover:bg-gray-100 transition-colors" @click="geminiCollapsed = false">
+                <div class="-rotate-90 whitespace-nowrap text-[10px] font-bold text-gray-400 tracking-widest uppercase flex items-center gap-2">
+                    <i class="ph-fill ph-sparkle text-amber-500 text-sm rotate-90"></i> ШІ Аналітика
+                </div>
+            </div>
+
+            <!-- Expanded Content -->
+            <div x-show="!geminiCollapsed" class="flex flex-col h-full w-80 overflow-hidden">
+                <div class="h-10 bg-gray-200 border-b border-gray-300 flex items-center px-4 justify-between shrink-0">
+                    <h2 class="font-semibold text-gray-700 text-xs flex items-center gap-2 uppercase tracking-wide">
+                        <i class="ph-fill ph-sparkle text-amber-500"></i> AI Аналітика
+                    </h2>
+                </div>
+            
+            <div class="flex-1 overflow-auto p-4 bg-white" id="gemini-content-area">
+                <!-- Idle State -->
+                <div x-show="geminiStatus === 'idle'" class="h-full flex flex-col items-center justify-center text-center p-4">
+                    <i class="ph ph-robot text-4xl text-gray-300 mb-2"></i>
+                    <p class="text-xs text-gray-500 mb-4" x-show="status === 'running'">Аналіз буде доступний після завершення або зупинки сканування.</p>
+                    <p class="text-xs text-gray-500 mb-4" x-show="status !== 'running' && results.length === 0">Спочатку запустіть сканування, щоб зібрати дані для аналізу.</p>
+                    <button @click="triggerGemini()" x-show="status !== 'running' && results.length > 0" class="btn-primary px-6 py-2 rounded text-xs font-semibold flex items-center justify-center gap-2 shadow-sm w-full">
+                        <i class="ph-fill ph-sparkle"></i> Проаналізувати результати
+                    </button>
+                </div>
+
+                <!-- Loading State -->
+                <div x-show="geminiStatus === 'loading'" class="h-full flex flex-col items-center justify-center text-center p-4">
+                    <i class="ph ph-spinner animate-spin text-3xl text-blue-500 mb-2"></i>
+                    <p class="text-xs font-semibold text-gray-700 mb-1" x-text="geminiLoadingText">Опрацювання...</p>
+                </div>
+
+                <!-- Complete State -->
+                <div x-show="geminiStatus === 'complete'" class="relative h-full flex flex-col">
+                    <div class="flex justify-end mb-2 shrink-0">
+                        <button @click="copyGeminiText()" class="text-xs text-gray-600 hover:text-blue-600 flex items-center gap-1 bg-white border border-gray-200 px-2 py-1 rounded shadow-sm transition-colors">
+                            <i class="ph ph-copy"></i> Копіювати текст
+                        </button>
+                    </div>
+                    <div class="markdown-body flex-1 overflow-auto pr-1 pb-4" x-html="geminiHtml"></div>
+                </div>
+            </div>
+            
+            <div class="p-3 border-t border-gray-300 bg-gray-100">
+                <div class="flex gap-2">
+                    <input type="text" x-model="geminiInput" @keydown.enter="sendGeminiMsg()" class="input-box flex-1" placeholder="Задати запитання..." :disabled="geminiStatus === 'loading' || geminiStatus === 'idle'">
+                    <button @click="sendGeminiMsg()" :disabled="geminiStatus === 'loading' || !geminiInput || geminiStatus === 'idle'" class="btn-primary px-3 rounded flex items-center justify-center">
+                        <i class="ph ph-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+
+    <!-- Settings Modals -->
+    <div x-show="activeSettings !== null" class="fixed inset-0 z-50 bg-gray-900/40 flex items-center justify-center" style="display: none;">
+        <div class="panel bg-white w-full max-w-2xl max-h-[85vh] flex flex-col shadow-xl" @click.outside="closeSettings()">
+            
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-800 uppercase tracking-wide" x-text="getSettingsTitle()">Configuration</h2>
+                <button @click="closeSettings()" class="text-gray-400 hover:text-gray-800"><i class="ph ph-x"></i></button>
+            </div>
+            
+            <div class="p-5 overflow-auto flex-1 bg-white">
+                
+                <!-- Spider Rules -->
+                <div x-show="activeSettings === 'spider'">
+                    <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">Тут ви можете налаштувати правила фільтрації посилань. Ви можете вказати <b>регулярний вираз</b> або просто перелічити шматки URL <b>через кому</b> (наприклад: <code class="bg-gray-100 rounded">/women/, /rewrite/</code>). Якщо вказані правила Include, скануватимуться <b>тільки</b> посилання, що збігаються з ними. Правила Exclude ігноруються завжди.</p>
+                    
+                    <div class="mb-6">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-sm font-bold text-gray-800">Include Rules (Дозволити)</h3>
+                            <button @click="settings.includeRules.push({value: ''})" class="btn-secondary px-2 py-1 text-xs rounded">+ Додати</button>
+                        </div>
+                        <template x-for="(rule, index) in settings.includeRules" :key="'inc'+index">
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" x-model="rule.value" class="input-box flex-1" placeholder="Regex або через кому (напр. /category/, /item/)">
+                                <button @click="settings.includeRules.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                            </div>
+                        </template>
+                        <div x-show="settings.includeRules.length === 0" class="text-xs text-gray-400 italic">Сканувати всі посилання домену (за замовчуванням).</div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-sm font-bold text-gray-800">Exclude Rules (Ігнорувати)</h3>
+                            <button @click="settings.excludeRules.push({value: ''})" class="btn-secondary px-2 py-1 text-xs rounded">+ Додати</button>
+                        </div>
+                        <template x-for="(rule, index) in settings.excludeRules" :key="'exc'+index">
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" x-model="rule.value" class="input-box flex-1" placeholder="Regex або через кому (напр. \?sort=.*, /filter/)">
+                                <button @click="settings.excludeRules.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                            </div>
+                        </template>
+                        <div x-show="settings.excludeRules.length === 0" class="text-xs text-gray-400 italic">Жодних обмежень.</div>
+                    </div>
+                </div>
+
+                <!-- Bot / Cookies -->
+                <div x-show="activeSettings === 'bot'">
+                    <div class="mb-5">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">User-Agent (Бот)</label>
+                        <select x-model="settings.botType" class="input-box w-full mb-2">
+                            <option value="google_desktop">Google Bot (Desktop)</option>
+                            <option value="google_mobile">Google Bot (Mobile)</option>
+                            <option value="bing">Bing Bot</option>
+                            <option value="chrome">Chrome Desktop</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                        <input type="text" x-model="settings.customUserAgent" x-show="settings.botType === 'custom'" class="input-box w-full" placeholder="Введіть User-Agent">
+                    </div>
+
+                    <div class="border-t border-gray-200 pt-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-xs font-bold text-gray-700">Cookies</h3>
+                            <button @click="settings.cookies.push({name: '', value: ''})" class="btn-secondary px-2 py-1 text-[11px] rounded">+ Додати Cookie</button>
+                        </div>
+                        <template x-for="(cookie, index) in settings.cookies" :key="'cook'+index">
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" x-model="cookie.name" class="input-box w-1/3" placeholder="Name">
+                                <input type="text" x-model="cookie.value" class="input-box flex-1" placeholder="Value">
+                                <button @click="settings.cookies.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                
+                <!-- Types -->
+                <div x-show="activeSettings === 'types'">
+                    <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">Визначення "Типу сторінки" на основі URL.</p>
+                    <template x-for="(rule, index) in settings.typeRules" :key="'type'+index">
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" x-model="rule.name" class="input-box w-1/4" placeholder="Назва (напр. Бренд)">
+                            <select x-model="rule.matchType" class="input-box w-1/4">
+                                <option value="contains">Містить</option>
+                                <option value="not_contains">Не містить</option>
+                                <option value="regex">RegEx</option>
+                            </select>
+                            <input type="text" x-model="rule.value" class="input-box flex-1" placeholder="Значення в URL">
+                            <button @click="settings.typeRules.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                        </div>
+                    </template>
+                    <button @click="settings.typeRules.push({name:'', matchType:'contains', value:''})" class="btn-secondary px-3 py-1.5 text-xs rounded mt-2 w-full">+ Додати правило типу</button>
+                </div>
+
+                <!-- Language -->
+                <div x-show="activeSettings === 'lang'">
+                    <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">Визначення "Мови" на основі URL.</p>
+                    <template x-for="(rule, index) in settings.languageRules" :key="'lang'+index">
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" x-model="rule.name" class="input-box w-1/4" placeholder="uk">
+                            <select x-model="rule.contains" class="input-box w-1/4">
+                                <option :value="true">Містить</option>
+                                <option :value="false">Не містить</option>
+                            </select>
+                            <input type="text" x-model="rule.value" class="input-box flex-1" placeholder="/uk/">
+                            <button @click="settings.languageRules.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                        </div>
+                    </template>
+                    <button @click="settings.languageRules.push({name:'', contains:true, value:''})" class="btn-secondary px-3 py-1.5 text-xs rounded mt-2 w-full">+ Додати правило мови</button>
+                </div>
+
+                <!-- XPath / SEO -->
+                <div x-show="activeSettings === 'xpath'">
+                    <div class="mb-6">
+                        <div class="bg-blue-50 border border-blue-200 rounded p-4 mb-4">
+                            <h4 class="text-sm font-bold text-blue-800 mb-2 flex items-center gap-2">
+                                <i class="ph-fill ph-magic-wand text-blue-600"></i> Автовизначення через ШІ
+                            </h4>
+                            <p class="text-xs text-blue-600 mb-3">
+                                ШІ проаналізує сторінку та запропонує корисні XPath (SEO-текст, кількість товарів, хлібні крихти, тощо).
+                            </p>
+                            <div class="flex gap-2">
+                                <input type="text" id="autoDetectUrl" class="input-box flex-1 border-blue-200 focus:border-blue-500" placeholder="Введіть посилання на категорію (https://...)">
+                                <button @click="autoDetectRules()" class="btn-primary px-4 py-1.5 rounded text-xs font-semibold flex items-center gap-1" id="autoDetectBtn">
+                                    Отримати дані
+                                </button>
+                            </div>
+                            
+                            <!-- AI Suggestions List -->
+                            <div x-show="aiSuggestions.length > 0" class="mt-4 bg-white rounded border border-blue-100 p-3 shadow-sm" style="display: none;">
+                                <h5 class="text-xs font-bold text-gray-700 mb-2 border-b pb-1">Знайдено наступні елементи:</h5>
+                                <div class="max-h-48 overflow-y-auto pr-1">
+                                    <template x-for="(sug, idx) in aiSuggestions" :key="idx">
+                                        <div class="flex items-start gap-2 mb-2 pb-2 border-b border-gray-100 last:border-0 last:mb-0 last:pb-0 cursor-pointer" @click="sug.selected = !sug.selected">
+                                            <input type="checkbox" x-model="sug.selected" class="mt-0.5 pointer-events-none">
+                                            <div>
+                                                <div class="text-xs font-bold text-gray-800" x-text="sug.name"></div>
+                                                <div class="text-[10px] text-gray-500" x-text="sug.description"></div>
+                                                <code class="text-[9px] bg-gray-50 text-gray-600 px-1 py-0.5 rounded mt-1 block" x-text="sug.value"></code>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                                <div class="mt-3 flex justify-end">
+                                    <button @click="addSelectedAiSuggestions()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-semibold shadow-sm transition-colors">
+                                        Додати вибрані
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="border-t border-gray-200 pt-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-sm font-bold text-gray-800">Кастомні XPath колонки</h3>
+                            <button @click="settings.xpaths.push({name: '', value: ''})" class="btn-secondary px-2 py-1 text-xs rounded">+ Додати</button>
+                        </div>
+                        <template x-for="(xp, index) in settings.xpaths" :key="'xp'+index">
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" x-model="xp.name" class="input-box w-1/3" placeholder="Назва колонки (напр. Price)">
+                                <input type="text" x-model="xp.value" class="input-box flex-1" placeholder="XPath вираз">
+                                <button @click="settings.xpaths.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Images -->
+                <div x-show="activeSettings === 'images'">
+                    <div class="mb-6">
+                        <div class="flex items-center gap-2 mb-4">
+                            <input type="checkbox" x-model="settings.parseImages" id="parseImagesToggle">
+                            <label for="parseImagesToggle" class="text-sm font-bold text-gray-800 cursor-pointer">Парсити зображення (пошук битих, без ALT, зовнішніх)</label>
+                        </div>
+                        <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">
+                            Увімкнення цієї опції додасть нові колонки в таблицю результатів. Перевірка "битих" посилань використовує додаткові HTTP запити, тому швидкість сканування може знизитись.
+                        </p>
+                    </div>
+                    
+                    <div :class="{'opacity-50 pointer-events-none': !settings.parseImages}">
+                        <h3 class="text-sm font-bold text-gray-800 mb-2">Формати для виключення</h3>
+                        <p class="text-xs text-gray-500 mb-2">Вкажіть через кому розширення зображень, які не потрібно обробляти.</p>
+                        <input type="text" x-model="settings.excludeImageFormats" class="input-box w-full mb-4" placeholder="напр. .webp, .gif, .svg">
+                        
+                        <div class="border-t border-gray-200 pt-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-sm font-bold text-gray-800">Основні хости зображень</h3>
+                                <button @click="if(!settings.imageHosts) settings.imageHosts=[]; settings.imageHosts.push({value: ''})" class="btn-secondary px-2 py-1 text-xs rounded">+ Додати</button>
+                            </div>
+                            <p class="text-xs text-gray-500 mb-2">Вкажіть домени, які не повинні вважатися зовнішніми (наприклад, image-thumbs.shafastatic.net).</p>
+                            <template x-for="(host, index) in (settings.imageHosts || [])" :key="'imghost'+index">
+                                <div class="flex gap-2 mb-2">
+                                    <input type="text" x-model="host.value" class="input-box flex-1" placeholder="домен (напр. cdn.rozetka.com.ua)">
+                                    <button @click="settings.imageHosts.splice(index, 1)" class="btn-secondary px-2 text-red-600"><i class="ph ph-trash"></i></button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Speed -->
+                <div x-show="activeSettings === 'speed'">
+                    <div class="mb-6">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Швидкість сканування (потоків / стор в сек)</h3>
+                        <div class="flex items-center gap-4">
+                            <input type="range" min="1" max="20" x-model="settings.speed" class="flex-1 cursor-pointer">
+                            <span class="font-mono text-sm bg-gray-100 border border-gray-300 px-2 py-1 rounded" x-text="settings.speed"></span>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-1">Висока швидкість може призвести до блокування IP.</p>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Ліміт парсингу (Макс. URL)</h3>
+                        <input type="number" x-model="settings.maxUrls" @input.debounce.500ms="persistSettings()" class="input-box w-32" min="1" step="100">
+                    </div>
+                    
+                    <div class="border-t border-gray-200 pt-4">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Проксі</h3>
+                        <select x-model="settings.proxyType" @change="persistSettings()" class="input-box w-full mb-2">
+                            <option value="none">Без проксі (Direct)</option>
+                            <option value="custom">Custom Proxy</option>
+                        </select>
+                        <input type="text" x-model="settings.customProxy" @input.debounce.500ms="persistSettings()" x-show="settings.proxyType === 'custom'" class="input-box w-full" placeholder="http://user:pass@ip:port">
+                    </div>
+                </div>
+
+                <!-- API -->
+                <div x-show="activeSettings === 'api'">
+                    <div class="flex items-center gap-2 mb-4">
+                        <input type="checkbox" x-model="settings.geminiEnabled" @change="persistSettings()" id="geminiToggle">
+                        <label for="geminiToggle" class="text-sm font-bold text-gray-800 cursor-pointer">Увімкнути аналіз Gemini</label>
+                    </div>
+                    <div :class="{'opacity-50 pointer-events-none': !settings.geminiEnabled}">
+                        <h3 class="text-sm font-bold text-gray-800 mb-2">Gemini API Key</h3>
+                        <p class="text-xs text-gray-500 mb-4">Для автоматичного ШІ-аналізу введіть API ключ Google AI Studio. Ключ зазвичай має префікс <code class="bg-gray-100 px-1 rounded border border-gray-300 text-black">AIza...</code></p>
+                        <input type="password" x-model="settings.geminiApiKey" class="input-box w-full" placeholder="AIza...">
+                    </div>
+                </div>
+
+                <!-- Serpstat -->
+                <div x-show="activeSettings === 'serpstat'">
+                    <div class="flex items-center gap-2 mb-4">
+                        <input type="checkbox" x-model="settings.serpstatEnabled" id="serpstatToggle">
+                        <label for="serpstatToggle" class="text-sm font-bold text-gray-800 cursor-pointer">Дозволити Gemini запитувати Serpstat</label>
+                    </div>
+                    <div :class="{'opacity-50 pointer-events-none': !settings.serpstatEnabled}">
+                        <h3 class="text-sm font-bold text-gray-800 mb-2">Serpstat API Key</h3>
+                        <p class="text-xs text-gray-500 mb-4">Вкажіть токен Serpstat. Gemini зможе самостійно робити запити до Serpstat (отримувати ключі та трафік) для сторінок, які потребують детальнішого аналізу. Ліміти будуть списуватись тільки за ті сторінки, які ШІ вирішить перевірити.</p>
+                        <input type="password" x-model="settings.serpstatApiKey" class="input-box w-full mb-4" placeholder="Ваш токен...">
+                        
+                        <h3 class="text-sm font-bold text-gray-800 mb-2">Регіон пошуку (Google)</h3>
+                        <select x-model="settings.serpstatRegion" class="input-box w-full">
+                            <option value="g_ua">Google Ukraine (g_ua)</option>
+                            <option value="g_us">Google US (g_us)</option>
+                            <option value="g_gb">Google UK (g_gb)</option>
+                            <option value="g_ca">Google Canada (g_ca)</option>
+                            <option value="g_au">Google Australia (g_au)</option>
+                            <option value="g_de">Google Germany (g_de)</option>
+                            <option value="g_pl">Google Poland (g_pl)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-3 border-t border-gray-200 bg-gray-50 flex justify-end gap-2 rounded-b-md">
+                <button @click="closeSettings()" class="btn-secondary px-4 py-1.5 text-xs rounded font-medium">Закрити</button>
+                <button @click="closeSettings()" class="btn-primary px-4 py-1.5 text-xs rounded font-medium shadow-sm">ОК</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function appData() {
+            return {
+                status: 'idle', 
+                startUrl: '',
+                urlList: '',
+                results: [],
+                stats: { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 },
+                
+                isLoading: true,
+                loadingProgress: 5,
+                loadingText: 'Запуск модулів додатка...',
+                
+                searchQuery: '',
+                sortKey: '',
+                sortDirection: 'none',
+                showSearch: false,
+                
+                geminiStatus: 'idle', 
+                geminiLoadingText: 'Аналіз...',
+                geminiRawText: '',
+                geminiHtml: '',
+                geminiInput: '',
+                geminiCollapsed: false,
+                
+                exportStatus: 'idle',
+                exportMessage: '',
+                exportPercent: 0,
+                
+                activeSettings: null,
+                
+                settings: {
+                    crawlMode: 'spider', // 'spider' or 'list'
+                    maxUrls: 10000,
+                    includeRules: [],
+                    excludeRules: [],
+                    botType: 'google_desktop',
+                    customUserAgent: '',
+                    cookies: [], 
+                    speed: 5,
+                    proxyType: 'none',
+                    customProxy: '',
+                    geminiApiKey: '',
+                    geminiEnabled: true,
+                    serpstatApiKey: '',
+                    serpstatEnabled: true,
+                    serpstatRegion: 'g_ua',
+                    typeRules: [
+                        { name: 'Головна', matchType: 'regex', value: '^https?://[^/]+/?(uk/?)?$' },
+                        { name: 'Тег', matchType: 'contains', value: '.xhtml' },
+                        { name: 'Бренд', matchType: 'contains', value: '/brand/' },
+                        { name: 'Фільтр', matchType: 'contains', value: '/if/' },
+                        { name: 'Категорія', matchType: 'contains', value: '/women/' }
+                    ],
+                    languageRules: [
+                        { name: 'uk', contains: true, value: '/uk/' },
+                        { name: 'ru', contains: false, value: '/uk/' }
+                    ],
+                    xpaths: [],
+                    parseImages: false,
+                    excludeImageFormats: '.webp, .gif, .svg',
+                    imageHosts: [
+                        { value: 'image-thumbs.shafastatic.net' }
+                    ]
+                },
+                
+                get filteredAndSortedResults() {
+                    const _trackLen = this.results.length; // Force Alpine to track array mutations
+                    const _sk = this.sortKey;
+                    const _sd = this.sortDirection;
+                    const _sq = this.searchQuery;
+                    
+                    if (_sq.trim() === '' && _sd === 'none') {
+                        return this.results;
+                    }
+                    
+                    let res = this.results;
+                    
+                    // Filter
+                    if (this.searchQuery.trim() !== '') {
+                        const q = this.searchQuery.toLowerCase();
+                        res = res.filter(item => {
+                            return Object.values(item).some(val => 
+                                val !== null && val !== undefined && String(val).toLowerCase().includes(q)
+                            );
+                        });
+                    }
+                    
+                    // Sort
+                    if (this.sortKey && this.sortDirection !== 'none') {
+                        res = res.slice().sort((a, b) => {
+                            let valA = a[this.sortKey] || '';
+                            let valB = b[this.sortKey] || '';
+                            
+                            // Try numeric sort if both are numbers
+                            if (!isNaN(valA) && !isNaN(valB)) {
+                                valA = Number(valA);
+                                valB = Number(valB);
+                            } else {
+                                valA = String(valA).toLowerCase();
+                                valB = String(valB).toLowerCase();
+                            }
+                            
+                            if (valA < valB) return this.sortDirection === 'asc' ? -1 : 1;
+                            if (valA > valB) return this.sortDirection === 'asc' ? 1 : -1;
+                            return 0;
+                        });
+                    }
+                    
+                    return res;
+                },
+
+                initApp() {
+                    window.onInitializationProgress = (percent, moduleName) => {
+                        this.loadingProgress = Math.max(5, percent);
+                        this.loadingText = `Підвантаження модуля: ${moduleName}...`;
+                        if (percent >= 100) {
+                            this.loadingText = 'Готово!';
+                            setTimeout(() => {
+                                this.isLoading = false;
+                            }, 500);
+                        }
+                    };
+
+                    // Trigger the python initialization safely
+                    let pythonTriggered = false;
+                    
+                    const startInit = async () => {
+                        if (pythonTriggered) return;
+                        pythonTriggered = true;
+                        
+                        try {
+                            const res = await window.pywebview.api.load_settings();
+                            if(res && res.status === 'success' && res.settings) {
+                                if (!res.settings.xpaths) res.settings.xpaths = [];
+                                if (res.settings.seoRule) {
+                                    let val = typeof res.settings.seoRule === 'string' ? res.settings.seoRule : res.settings.seoRule.value;
+                                    if (val) res.settings.xpaths.push({ name: 'SEO-текст', value: val });
+                                    delete res.settings.seoRule;
+                                }
+                                if (res.settings.productCountRule) {
+                                    let val = typeof res.settings.productCountRule === 'string' ? res.settings.productCountRule : res.settings.productCountRule.value;
+                                    if (val) res.settings.xpaths.push({ name: 'К-ть товарів', value: val });
+                                    delete res.settings.productCountRule;
+                                }
+                                this.settings = { ...this.settings, ...res.settings };
+                            }
+                        } catch (e) {
+                            console.error(e);
+                        }
+                        
+                        try {
+                            await window.pywebview.api.start_initialization();
+                            
+                            const pollInterval = setInterval(async () => {
+                                const p = await window.pywebview.api.get_init_progress();
+                                if (p) {
+                                    this.loadingProgress = Math.max(5, p.progress);
+                                    this.loadingText = `Підвантаження модуля: ${p.module}...`;
+                                    if (p.done) {
+                                        clearInterval(pollInterval);
+                                        this.loadingText = 'Готово!';
+                                        setTimeout(() => {
+                                            this.isLoading = false;
+                                        }, 500);
+                                    }
+                                }
+                            }, 200);
+                        } catch (e) {
+                            console.error(e);
+                        }
+                    };
+                    
+                    if (window.pywebview && window.pywebview.api) {
+                        startInit();
+                    } else {
+                        window.addEventListener('pywebviewready', startInit);
+                    }
+
+                    // Fallback for browser testing after 2 seconds if pywebviewready didn't fire
+                    setTimeout(() => {
+                        if (!pythonTriggered && (!window.pywebview || !window.pywebview.api)) {
+                            let p = 0;
+                            let intv = setInterval(() => {
+                                p += 10;
+                                window.onInitializationProgress(p, "test_module");
+                                if (p >= 100) clearInterval(intv);
+                            }, 100);
+                        }
+                    }, 2000);
+
+                    window.onScanResult = (result) => {
+                        if (Array.isArray(result)) {
+                            this.results.push.apply(this.results, result);
+                        } else {
+                            this.results.push(result);
+                        }
+                    };
+                    window.onScanProgress = (progress) => {
+                        this.stats = progress.stats;
+                        if(progress.processed >= progress.total && progress.total > 0 && this.status === 'running') {
+                            this.status = 'idle';
+                        }
+                    };
+                    window.onScanFinish = (stats) => {
+                        this.status = 'idle';
+                    };
+                    window.onExportProgress = (current, total) => {
+                        this.exportStatus = 'running';
+                        this.exportPercent = Math.round((current / total) * 100);
+                        this.exportMessage = `Записано ${current} з ${total} рядків`;
+                    };
+                    window.onExportSuccess = (path) => {
+                        this.exportStatus = 'idle';
+                        alert("Експорт успішно завершено:\n" + path);
+                    };
+                    window.onExportError = (err) => {
+                        this.exportStatus = 'idle';
+                        alert("Помилка експорту: " + err);
+                    };
+                    window.onGeminiChunk = (chunk) => {
+                        if(chunk.type === 'status') {
+                            this.geminiLoadingText = chunk.message;
+                        }
+                    };
+                    window.onGeminiComplete = (response) => {
+                        this.geminiStatus = 'complete';
+                        this.geminiRawText = response.content;
+                        this.geminiHtml = marked.parse(response.content);
+                        setTimeout(() => {
+                            const el = document.getElementById('gemini-content-area');
+                            if(el) el.scrollTop = el.scrollHeight;
+                        }, 100);
+                    };
+                    window.onGeminiError = (err) => {
+                        this.geminiStatus = 'complete';
+                        this.geminiHtml = `<div style="color: red; border: 1px solid red; padding: 10px; background: #fff5f5; border-radius: 4px;"><b>Помилка:</b> ${err}</div>`;
+                    };
+                    window.onAutoDetectComplete = (res) => {
+                        const btn = document.getElementById('autoDetectBtn');
+                        if (btn) {
+                            btn.innerHTML = 'Отримати дані';
+                            btn.disabled = false;
+                        }
+                        if(res.status === 'success') {
+                            if (res.suggestions && res.suggestions.length > 0) {
+                                this.aiSuggestions = res.suggestions.map(s => ({ ...s, selected: true }));
+                            } else {
+                                console.log("Raw response from AI:", res.raw_res);
+                                alert("ШІ не зміг знайти корисних елементів на сторінці.\nВідповідь: " + JSON.stringify(res.raw_res));
+                            }
+                        } else {
+                            alert("Помилка автовизначення: " + res.message);
+                        }
+                    };
+                    
+                    // Table column resizing and cell copy
+                    // (Initialization happens inside pywebviewready now)
+                    setTimeout(() => {
+                        
+                        const table = document.querySelector('table');
+                        const addResizer = (th) => {
+                            if (th.querySelector('.resizer')) return;
+                            const resizer = document.createElement('div');
+                            resizer.classList.add('resizer');
+                            th.appendChild(resizer);
+                            
+                            let x = 0, w = 0;
+                            const mouseDownHandler = function(e) {
+                                x = e.clientX;
+                                w = parseInt(window.getComputedStyle(th).width, 10);
+                                document.addEventListener('mousemove', mouseMoveHandler);
+                                document.addEventListener('mouseup', mouseUpHandler);
+                                resizer.style.backgroundColor = 'var(--accent)';
+                                resizer.style.opacity = '1';
+                            };
+                            const mouseMoveHandler = function(e) {
+                                th.style.width = `${w + (e.clientX - x)}px`;
+                            };
+                            const mouseUpHandler = function() {
+                                resizer.style.removeProperty('background-color');
+                                resizer.style.removeProperty('opacity');
+                                document.removeEventListener('mousemove', mouseMoveHandler);
+                                document.removeEventListener('mouseup', mouseUpHandler);
+                            };
+                            resizer.addEventListener('mousedown', mouseDownHandler);
+                        };
+
+                        const ths = table.querySelectorAll('th');
+                        ths.forEach(addResizer);
+                        
+                        const observer = new MutationObserver(() => {
+                            table.querySelectorAll('th').forEach(addResizer);
+                        });
+                        const theadTr = table.querySelector('thead tr');
+                        if (theadTr) observer.observe(theadTr, { childList: true });
+                        
+                        // Selection logic
+                        let isSelecting = false;
+                        let startCell = null;
+
+                        const getCellIndex = (td) => {
+                            return { row: td.parentElement.rowIndex, col: td.cellIndex };
+                        };
+
+                        const clearSelection = () => {
+                            document.querySelectorAll('td.selected').forEach(td => td.classList.remove('selected'));
+                        };
+
+                        document.body.addEventListener('mousedown', (e) => {
+                            const td = e.target.closest('td');
+                            if (td) {
+                                isSelecting = true;
+                                startCell = td;
+                                clearSelection();
+                                td.classList.add('selected');
+                            } else {
+                                clearSelection();
+                            }
+                        });
+
+                        document.body.addEventListener('mouseover', (e) => {
+                            if (isSelecting) {
+                                const td = e.target.closest('td');
+                                if (td && startCell) {
+                                    clearSelection();
+                                    const startIdx = getCellIndex(startCell);
+                                    const currentIdx = getCellIndex(td);
+                                    
+                                    const minRow = Math.min(startIdx.row, currentIdx.row);
+                                    const maxRow = Math.max(startIdx.row, currentIdx.row);
+                                    const minCol = Math.min(startIdx.col, currentIdx.col);
+                                    const maxCol = Math.max(startIdx.col, currentIdx.col);
+                                    
+                                    const tbl = td.closest('table');
+                                    if (tbl) {
+                                        for (let r = minRow; r <= maxRow; r++) {
+                                            const row = tbl.rows[r];
+                                            if (row) {
+                                                for (let c = minCol; c <= maxCol; c++) {
+                                                    const cell = row.cells[c];
+                                                    if (cell) cell.classList.add('selected');
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+
+                        document.body.addEventListener('mouseup', () => {
+                            isSelecting = false;
+                        });
+                        
+                        // Ctrl+F search
+                        document.addEventListener('keydown', (e) => {
+                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+                                e.preventDefault();
+                                this.showSearch = true;
+                                setTimeout(() => {
+                                    this.$refs.searchInput.focus();
+                                }, 50);
+                            }
+                        });
+                        
+                        // Ctrl+C copy
+                        document.addEventListener('keydown', (e) => {
+                            if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyC' || e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'с')) {
+                                if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+                                if (window.getSelection().toString().length > 0) return;
+                                
+                                const selected = document.querySelectorAll('td.selected');
+                                if (selected.length === 0) return;
+                                
+                                const rowMap = new Map();
+                                selected.forEach(td => {
+                                    const r = td.parentElement.rowIndex;
+                                    if (!rowMap.has(r)) rowMap.set(r, []);
+                                    rowMap.get(r).push(td);
+                                });
+                                
+                                const sortedRows = Array.from(rowMap.keys()).sort((a,b) => a - b);
+                                let copyText = "";
+                                
+                                sortedRows.forEach(r => {
+                                    const tds = rowMap.get(r).sort((a,b) => a.cellIndex - b.cellIndex);
+                                    copyText += tds.map(td => td.innerText.trim()).join('\t') + '\n';
+                                });
+                                copyText = copyText.trimEnd();
+                                
+                                const fallbackCopy = (t) => {
+                                    const ta = document.createElement("textarea");
+                                    ta.value = t;
+                                    document.body.appendChild(ta);
+                                    ta.select();
+                                    document.execCommand('copy');
+                                    document.body.removeChild(ta);
+                                };
+                                
+                                if (window.pywebview && window.pywebview.api.copy_to_clipboard) {
+                                    window.pywebview.api.copy_to_clipboard(copyText);
+                                } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                                    navigator.clipboard.writeText(copyText).catch(() => fallbackCopy(copyText));
+                                } else {
+                                    fallbackCopy(copyText);
+                                }
+                                
+                                selected.forEach(td => {
+                                    const originalBg = td.style.backgroundColor;
+                                    td.style.backgroundColor = '#dcfce7';
+                                    setTimeout(() => { td.style.backgroundColor = originalBg; }, 200);
+                                });
+                                
+                                e.preventDefault();
+                            }
+                        });
+                    }, 1000);
+                },
+                
+                startScan() {
+                    let urlsToScan = [];
+                    if (this.settings.crawlMode === 'spider') {
+                        let url = this.startUrl.trim();
+                        if (!url) return;
+                        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                            alert("Будь ласка, введіть повну адресу сайту, починаючи з http:// або https:// (наприклад: https://" + url + ")");
+                            return;
+                        }
+                        urlsToScan = [url];
+                    } else {
+                        if (!this.urlList.trim()) return;
+                        urlsToScan = this.urlList.split('\n').filter(u => u.trim() !== '');
+                    }
+                    
+                    if(urlsToScan.length === 0) return;
+                    
+                    this.results = [];
+                    this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 };
+                    this.status = 'running';
+                    this.geminiStatus = 'idle';
+                    this.geminiHtml = '';
+                    
+                    if(window.pywebview) {
+                        window.pywebview.api.start_scan(urlsToScan, JSON.parse(JSON.stringify(this.settings)));
+                    } else {
+                        setTimeout(() => { this.status = 'idle'; this.triggerGemini(); }, 2000);
+                    }
+                },
+                
+                stopScan() {
+                    this.status = 'idle';
+                    if(window.pywebview) {
+                        window.pywebview.api.stop_scan();
+                    }
+                },
+
+                togglePause() {
+                    if (this.status === 'running') {
+                        this.status = 'paused';
+                        if(window.pywebview) window.pywebview.api.pause_scan();
+                    } else if (this.status === 'paused') {
+                        this.status = 'running';
+                        if(window.pywebview) window.pywebview.api.resume_scan();
+                    }
+                },
+                
+                triggerGemini() {
+                    if(this.results.length === 0) return;
+                    if(!this.settings.geminiEnabled) {
+                        this.geminiStatus = 'idle';
+                        return;
+                    }
+                    this.geminiStatus = 'loading';
+                    this.geminiLoadingText = 'Обробка...';
+                    
+                    if(window.pywebview) {
+                        window.pywebview.api.analyze_with_gemini(JSON.parse(JSON.stringify(this.results)), "", JSON.parse(JSON.stringify(this.settings)));
+                    }
+                },
+                
+                sendGeminiMsg() {
+                    if(!this.geminiInput.trim()) return;
+                    this.geminiStatus = 'loading';
+                    this.geminiLoadingText = 'Обробка запиту...';
+                    const prompt = this.geminiInput;
+                    this.geminiInput = '';
+                    
+                    if(window.pywebview) {
+                        window.pywebview.api.analyze_with_gemini(JSON.parse(JSON.stringify(this.results)), prompt, JSON.parse(JSON.stringify(this.settings)));
+                    }
+                },
+                
+                copyGeminiText() {
+                    if(!this.geminiRawText) return;
+                    if(window.pywebview && window.pywebview.api.copy_to_clipboard) {
+                        window.pywebview.api.copy_to_clipboard(this.geminiRawText);
+                    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(this.geminiRawText);
+                    }
+                },
+                
+                exportCSV() {
+                    if(window.pywebview) {
+                        window.pywebview.api.export_csv(JSON.parse(JSON.stringify(this.results)));
+                    }
+                },
+                
+                exportExcel() {
+                    if(window.pywebview) {
+                        window.pywebview.api.export_excel(JSON.parse(JSON.stringify(this.results)));
+                    }
+                },
+
+                importFromFile() {
+                    if(window.pywebview) {
+                        window.pywebview.api.import_urls().then((res) => {
+                            if(res.status === 'success') {
+                                this.urlList = res.content;
+                            }
+                        });
+                    }
+                },
+                
+                autoDetectRules() {
+                    const urlInput = document.getElementById('autoDetectUrl');
+                    const btn = document.getElementById('autoDetectBtn');
+                    if(!urlInput.value.trim() || !window.pywebview) return;
+                    
+                    btn.innerHTML = '<i class="ph ph-spinner animate-spin"></i> Аналіз...';
+                    btn.disabled = true;
+                    this.aiSuggestions = [];
+                    
+                    window.pywebview.api.auto_detect_seo_rules(urlInput.value.trim(), this.settings.geminiApiKey);
+                },
+                
+                addSelectedAiSuggestions() {
+                    const selected = this.aiSuggestions.filter(s => s.selected);
+                    if(selected.length === 0) return;
+                    
+                    selected.forEach(s => {
+                        let existing = this.settings.xpaths.find(e => e.name === s.name);
+                        if(existing) {
+                            existing.value = s.value;
+                        } else {
+                            this.settings.xpaths.push({
+                                name: s.name,
+                                value: s.value
+                            });
+                        }
+                    });
+                    
+                    this.aiSuggestions = [];
+                    alert(`Успішно додано ${selected.length} XPath правил!`);
+                },
+                
+                openHelp() {
+                    if (window.pywebview) {
+                        window.pywebview.api.open_help();
+                    } else {
+                        window.open('help.html', '_blank');
+                    }
+                },
+                
+                openSettings(tab) {
+                    this.activeSettings = tab;
+                },
+                
+                saveProject() {
+                    if(window.pywebview) {
+                        window.pywebview.api.save_project(JSON.parse(JSON.stringify(this.results)), [], JSON.parse(JSON.stringify(this.stats)), JSON.parse(JSON.stringify(this.settings))).then((res) => {
+                            if (res && res.status === 'success') alert("Проект збережено: " + res.path);
+                            else if (res && res.status === 'error') alert("Помилка: " + res.message);
+                        });
+                    }
+                },
+                
+                loadProject() {
+                    if(window.pywebview) {
+                        window.pywebview.api.load_project().then((res) => {
+                            if (res && res.status === 'success') {
+                                this.results = res.data.results || [];
+                                this.stats = res.data.stats || { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 };
+                                if (res.data.settings) {
+                                    this.settings = { ...this.settings, ...res.data.settings };
+                                    this.persistSettings();
+                                }
+                                this.geminiRawText = '';
+                                this.geminiHtml = '';
+                                this.geminiStatus = 'idle';
+                            } else if (res && res.status === 'error') {
+                                alert("Помилка: " + res.message);
+                            }
+                        });
+                    }
+                },
+                
+                closeSettings() {
+                    this.activeSettings = null;
+                    this.persistSettings();
+                },
+                
+                persistSettings() {
+                    if(window.pywebview) {
+                        window.pywebview.api.save_settings(JSON.parse(JSON.stringify(this.settings)));
+                    }
+                },
+                
+                getSettingsTitle() {
+                    const map = {
+                        'spider': 'Правила Crawling',
+                        'bot': 'Конфігурація Ботів',
+                        'types': 'Правила типів сторінок',
+                        'lang': 'Правила визначення мови',
+                        'seo': 'Налаштування SEO-блоку',
+                        'xpath': 'Кастомні XPath',
+                        'images': 'Налаштування зображень',
+                        'speed': 'Ресурси та Проксі',
+                        'api': 'Налаштування API',
+                        'serpstat': 'Налаштування Serpstat'
+                    };
+                    return map[this.activeSettings] || 'Налаштування';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

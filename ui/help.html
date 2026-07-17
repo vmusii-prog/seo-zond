@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Довідка SEO ZOND</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .sidebar-link {
+            display: block;
+            padding: 0.5rem 1rem;
+            margin-bottom: 0.25rem;
+            border-radius: 0.375rem;
+            color: #475569;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            background-color: #eff6ff;
+            color: #2563eb;
+        }
+        .content-section { display: none; }
+        .content-section.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .markdown h1 { font-size: 1.875rem; font-weight: 700; margin-bottom: 1.5rem; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; }
+        .markdown h2 { font-size: 1.25rem; font-weight: 600; margin-top: 2rem; margin-bottom: 1rem; color: #1e293b; }
+        .markdown p { margin-bottom: 1rem; color: #334155; line-height: 1.6; }
+        .markdown ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; color: #334155; }
+        .markdown li { margin-bottom: 0.5rem; }
+        .markdown code { background-color: #f1f5f9; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-family: monospace; font-size: 0.875em; color: #be123c; }
+        .markdown pre { background-color: #1e293b; color: #f8fafc; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-bottom: 1.5rem; font-size: 0.875rem; }
+        .markdown pre code { background-color: transparent; color: inherit; padding: 0; }
+        .markdown .alert { padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; border-left: 4px solid; display: flex; gap: 0.75rem; align-items: flex-start; }
+        .markdown .alert-info { background-color: #eff6ff; border-color: #3b82f6; color: #1e3a8a; }
+        .markdown .alert-warning { background-color: #fffbeb; border-color: #f59e0b; color: #78350f; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden text-slate-800">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 overflow-y-auto shadow-sm z-10 relative">
+        <div class="p-6 border-b border-slate-100 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-blue-500/30">Z</div>
+            <div class="flex flex-col">
+                <span class="font-black tracking-wider text-slate-800 leading-none">SEO ZOND</span>
+                <span class="text-[10px] text-slate-400 font-medium mt-1">by Shafa.ua</span>
+            </div>
+        </div>
+        
+        <nav class="p-4 flex-1">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">Посібник користувача</div>
+            <a href="#intro" class="sidebar-link active" onclick="showSection('intro', this)"><i class="ph ph-rocket-launch mr-2"></i> Знайомство</a>
+            <a href="#bot" class="sidebar-link" onclick="showSection('bot', this)"><i class="ph ph-robot mr-2"></i> Вибір Бота та Cookie</a>
+            
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 mt-6 px-2">Парсинг та XPath</div>
+            <a href="#xpath" class="sidebar-link" onclick="showSection('xpath', this)"><i class="ph ph-code mr-2"></i> Що таке XPath</a>
+            <a href="#spider" class="sidebar-link" onclick="showSection('spider', this)"><i class="ph ph-bug mr-2"></i> Регулярні вирази (Spider)</a>
+            
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 mt-6 px-2">Інтеграції (API)</div>
+            <a href="#gemini" class="sidebar-link" onclick="showSection('gemini', this)"><i class="ph ph-sparkle mr-2"></i> Налаштування Gemini ШІ</a>
+            <a href="#serpstat" class="sidebar-link" onclick="showSection('serpstat', this)"><i class="ph ph-chart-line-up mr-2"></i> Інтеграція Serpstat</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 relative">
+        <div class="max-w-4xl mx-auto p-10 markdown pb-20">
+            
+            <!-- Intro Section -->
+            <section id="intro" class="content-section active">
+                <h1>Ласкаво просимо до SEO ZOND 🚀</h1>
+                <p><strong>SEO ZOND</strong> — це сучасний інструмент для глибокого аналізу та парсингу веб-сайтів, створений для SEO-спеціалістів. Програма дозволяє автоматично "сканувати" сайт (як це робить пошуковий робот), збирати всі метатеги, аналізувати структуру і витягувати будь-які специфічні дані (ціни, наявність товарів, тексти) за допомогою XPath.</p>
+                
+                <div class="alert alert-info">
+                    <i class="ph-fill ph-info text-xl"></i>
+                    <div>
+                        <strong>Порада:</strong> Найголовніший принцип програми — це гнучкість. Якщо сайт не віддає дані простому боту, ви можете прикинутись Google-ботом або додати cookies вашого власного браузера!
+                    </div>
+                </div>
+
+                <h2>З чого почати?</h2>
+                <p>Стандартний робочий процес виглядає так:</p>
+                <ol class="list-decimal pl-5 mb-4 text-slate-700">
+                    <li class="mb-2"><strong>Вказуєте URL:</strong> Вводьте посилання на сайт, який хочете просканувати.</li>
+                    <li class="mb-2"><strong>Налаштовуєте Spider:</strong> Якщо вам потрібен не весь сайт, а лише певний розділ (наприклад, товари або блог), налаштуйте регулярні вирази.</li>
+                    <li class="mb-2"><strong>Налаштовуєте XPath:</strong> Якщо вам потрібно збирати кастомні дані (довжину тексту, ціну), додаєте XPath-правила, або використовуєте функцію <b>Автовизначення від ШІ</b>.</li>
+                    <li class="mb-2"><strong>Натискаєте Start:</strong> Програма сканує сайт і збирає дані в таблицю.</li>
+                    <li class="mb-2"><strong>Експорт або Аналіз:</strong> Вивантажуєте результати в Excel або передаєте вбудованому ШІ для автоматичного пошуку технічних проблем.</li>
+                </ol>
+            </section>
+
+            <!-- Bot & Cookies Section -->
+            <section id="bot" class="content-section">
+                <h1>Вибір Бота та Cookie 🤖</h1>
+                <p>Сучасні сайти мають потужний захист від парсерів та Ddos-атак (наприклад, Cloudflare). Якщо програма не може просканувати сайт (видає помилки 403, або збирає порожні сторінки), вам треба правильно налаштувати бота.</p>
+                
+                <h2>Типи ботів (User-Agent)</h2>
+                <ul>
+                    <li><strong>Googlebot Desktop/Mobile:</strong> Найкращий вибір для парсингу інтернет-магазинів. Більшість сайтів пропускають Google-бота без перешкод, щоб він міг індексувати їх сторінки.</li>
+                    <li><strong>Chrome (Десктоп):</strong> Програма представлятиметься як звичайний браузер. Добре працює на простих сайтах.</li>
+                </ul>
+
+                <h2>Як працювати з Cookies?</h2>
+                <p>Якщо сайт все одно блокує сканування, найефективніший метод — передати кукі з вашого браузера.</p>
+                <div class="alert alert-info">
+                    <i class="ph-fill ph-cookie text-xl"></i>
+                    <div>
+                        <strong>Як обійти Cloudflare:</strong><br>
+                        1. Відкрийте сайт у своєму браузері Chrome і пройдіть перевірку на людяність (капчу).<br>
+                        2. Натисніть F12 (Інструменти розробника) -> вкладка Application -> Cookies.<br>
+                        3. Знайдіть куку з назвою <code>cf_clearance</code> та скопіюйте її значення.<br>
+                        4. Вставте цю пару в налаштування Бот/Cookie у SEO ZOND. Тепер програма скануватиме сайт без перешкод!
+                    </div>
+                </div>
+            </section>
+
+            <!-- XPath Section -->
+            <section id="xpath" class="content-section">
+                <h1>Що таке XPath та як ним користуватись 🧬</h1>
+                <p><strong>XPath</strong> (XML Path Language) — це мова запитів до елементів HTML сторінки. На відміну від CSS селекторів, XPath дозволяє не лише знаходити елементи, а й переміщуватися "вгору" по дереву, фільтрувати по тексту та витягувати атрибути (наприклад, посилання).</p>
+                
+                <h2>Базові приклади XPath для SEO:</h2>
+                
+                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір тексту з елемента</div>
+                    <div class="p-4 text-sm text-slate-700">
+                        <code class="block mb-2">//h1[@class='product-title']</code>
+                        Знаходить заголовок <b>H1</b>, який має клас <i>product-title</i>, і витягує його текст.
+                    </div>
+                </div>
+
+                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір посилань з атрибутів (@href)</div>
+                    <div class="p-4 text-sm text-slate-700">
+                        <code class="block mb-2">//nav[@class='breadcrumbs']//a/@href</code>
+                        Замість тексту витягує <b>URL-посилання</b> з хлібних крихт. <i>Зверніть увагу на <code>/@href</code> в кінці!</i>
+                    </div>
+                </div>
+
+                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір всіх елементів масивом</div>
+                    <div class="p-4 text-sm text-slate-700">
+                        <code class="block mb-2">//div[@class='features']//li</code>
+                        Програма автоматично збере <b>ВСІ</b> знайдені пункти списку і об'єднає їх через перенесення рядка.
+                    </div>
+                </div>
+
+                <div class="alert alert-warning">
+                    <i class="ph-fill ph-magic-wand text-xl"></i>
+                    <div>
+                        <strong>Лайфхак з Автовизначенням:</strong> Якщо ви не знаєте XPath сторінки, вставте URL товару в налаштуваннях "XPath / SEO" та натисніть "Автовизначення ШІ". Програма сама розбере код сайту і запропонує вам готові XPath правила для ціни, крихт, тощо.
+                    </div>
+                </div>
+            </section>
+
+            <!-- Spider Section -->
+            <section id="spider" class="content-section">
+                <h1>Регулярні вирази (Spider Rules) 🕸️</h1>
+                <p>Регулярні вирази (RegEx) використовуються для фільтрації URL-адрес, які краулер повинен відвідувати. Вони потужніші за звичайний текст.</p>
+                
+                <h2>Як це працює у SEO ZOND:</h2>
+                <p>Ви можете написати правило двома способами:</p>
+                <ol class="list-decimal pl-5 mb-4">
+                    <li><strong>Простий текст через кому:</strong> <code>/category/, /products/</code> — якщо URL містить хоч один з цих фрагментів, він підходить.</li>
+                    <li><strong>Справжній RegEx:</strong> Починається зі слешу і закінчується слешем <code>/.*-women-.*/</code>.</li>
+                </ol>
+
+                <h2>Популярні приклади:</h2>
+                <ul>
+                    <li><code>/catalog/</code> — сканувати лише ті сторінки, які містять слово "catalog" в URL.</li>
+                    <li><code>/\.pdf$|\.jpg$/</code> — регулярний вираз, що знаходить URL, які закінчуються на .pdf або .jpg (ідеально для правил <b>Exclude</b>, щоб не сканувати файли).</li>
+                    <li><code>^https://mysite.com/blog/</code> — сканувати строго розділ блогу і більше нічого.</li>
+                </ul>
+            </section>
+
+            <!-- Gemini Section -->
+            <section id="gemini" class="content-section">
+                <h1>Налаштування Gemini ШІ ✨</h1>
+                <p>SEO ZOND має вбудовану глибоку інтеграцію з ШІ від Google — Gemini. Він використовується для двох основних задач:</p>
+                <ol class="list-decimal pl-5 mb-4">
+                    <li><strong>Автоматичне написання XPath:</strong> ШІ аналізує HTML код і знаходить всі важливі елементи.</li>
+                    <li><strong>SEO Аналітика:</strong> Після сканування сайту, ви можете передати всю таблицю ШІ і попросити його знайти технічні помилки або дати поради.</li>
+                </ol>
+                
+                <h2>Як отримати безкоштовний API ключ?</h2>
+                <ol class="list-decimal pl-5 mb-4">
+                    <li>Перейдіть на сайт <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 hover:underline">Google AI Studio</a>.</li>
+                    <li>Натисніть "Create API key".</li>
+                    <li>Скопіюйте створений ключ.</li>
+                    <li>Вставте ключ у SEO ZOND (Налаштування -> API ШІ).</li>
+                </ol>
+                <div class="alert alert-info">
+                    <i class="ph-fill ph-check-circle text-xl"></i>
+                    <div>Gemini 1.5 Flash зараз має величезний безкоштовний ліміт (15 запитів на хвилину), чого цілком достатньо для повсякденної SEO роботи!</div>
+                </div>
+            </section>
+
+            <!-- Serpstat Section -->
+            <section id="serpstat" class="content-section">
+                <h1>Інтеграція Serpstat 📈</h1>
+                <p>Serpstat — це потужний інструмент для SEO. Програма дозволяє інтегрувати його прямо у вбудованого ШІ Аналітика.</p>
+                
+                <h2>Як це працює:</h2>
+                <p>Якщо ви додасте API ключ Serpstat (Налаштування -> Serpstat), наш ШІ отримає суперздібність — можливість самостійно перевіряти трафік та ключові слова підозрілих сторінок.</p>
+                <p><strong>Приклад:</strong> Ви скануєте сайт, знаходите купу сторінок із 404 помилкою. Ви запитуєте ШІ: "Що мені робити з цими 404?". ШІ <i>самостійно</i> відправляє запит в Serpstat, бачить, що на дві з цих сторінок йде хороший трафік по топовим ключам, і пише вам звіт: "Увага! Сторінка X віддає 404, але вона ранжується по слову 'купити сумку'. Терміново зробіть 301 редирект!".</p>
+
+                <h2>Налаштування:</h2>
+                <ol class="list-decimal pl-5">
+                    <li>Отримайте ключ в особистому кабінеті Serpstat (профіль -> Налаштування API).</li>
+                    <li>Введіть ключ у програму і виберіть базову базу пошуку (наприклад, Google Ukraine).</li>
+                    <li>Обов'язково поставте галочку "Дозволити ШІ використовувати Serpstat".</li>
+                </ol>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        function showSection(id, element) {
+            // Update sidebar links
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            
+            // Update content sections
+            document.querySelectorAll('.content-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+    </script>
+</body>
+</html>

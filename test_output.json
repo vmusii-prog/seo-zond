@@ -1,0 +1,123 @@
+{
+  "id": "1",
+  "result": {
+    "data": [
+      {
+        "domain": "shafa.ua",
+        "subdomain": null,
+        "keyword": "жиноче пальто",
+        "keyword_length": 2,
+        "url": "https://shafa.ua/uk/women/verhnyaya-odezhda/palto",
+        "position": 15,
+        "types": [
+          "related_search",
+          "local_pack",
+          "snip_breadcrumbs"
+        ],
+        "found_results": 100,
+        "cost": 0.056898,
+        "concurrency": 100,
+        "region_queries_count": 880,
+        "region_queries_count_wide": null,
+        "geo_names": [],
+        "difficulty": 39,
+        "dynamic": 5,
+        "traff": 6
+      },
+      {
+        "domain": "shafa.ua",
+        "subdomain": null,
+        "keyword": "пальто купить",
+        "keyword_length": 2,
+        "url": "https://shafa.ua/uk/women/verhnyaya-odezhda/palto",
+        "position": 19,
+        "types": [
+          "local_pack",
+          "related_search",
+          "ai_overview",
+          "snip_breadcrumbs"
+        ],
+        "found_results": 169,
+        "cost": 0.058884,
+        "concurrency": 100,
+        "region_queries_count": 720,
+        "region_queries_count_wide": null,
+        "geo_names": [],
+        "difficulty": 41,
+        "dynamic": -2,
+        "traff": 5
+      },
+      {
+        "domain": "shafa.ua",
+        "subdomain": null,
+        "keyword": "пальто купити",
+        "keyword_length": 2,
+        "url": "https://shafa.ua/uk/women/verhnyaya-odezhda/palto",
+        "position": 20,
+        "types": [
+          "related_search",
+          "local_pack",
+          "pic",
+          "snip_breadcrumbs"
+        ],
+        "found_results": 174,
+        "cost": 0.072258,
+        "concurrency": 100,
+        "region_queries_count": 720,
+        "region_queries_count_wide": null,
+        "geo_names": [],
+        "difficulty": 35,
+        "dynamic": -2,
+        "traff": 5
+      },
+      {
+        "domain": "shafa.ua",
+        "subdomain": null,
+        "keyword": "купити стильне жіноче пальто",
+        "keyword_length": 4,
+        "url": "https://shafa.ua/uk/women/verhnyaya-odezhda/palto",
+        "position": 3,
+        "types": [
+          "snip_breadcrumbs"
+        ],
+        "found_results": 100,
+        "cost": 2.538441,
+        "concurrency": 100,
+        "region_queries_count": 20,
+        "region_queries_count_wide": null,
+        "geo_names": [],
+        "difficulty": 1,
+        "dynamic": 12,
+        "traff": 2
+      },
+      {
+        "domain": "shafa.ua",
+        "subdomain": null,
+        "keyword": "купить жіноче пальто",
+        "keyword_length": 3,
+        "url": "https://shafa.ua/uk/women/verhnyaya-odezhda/palto",
+        "position": 18,
+        "types": [
+          "related_search",
+          "local_pack",
+          "snip_breadcrumbs"
+        ],
+        "found_results": 80,
+        "cost": 0.074157,
+        "concurrency": 100,
+        "region_queries_count": 320,
+        "region_queries_count_wide": null,
+        "geo_names": [],
+        "difficulty": 36,
+        "dynamic": 1,
+        "traff": 2
+      }
+    ],
+    "summary_info": {
+      "page": 1,
+      "total": 182,
+      "left_lines": 22548
+    }
+  },
+  "jsonrpc": "2.0"
+}
