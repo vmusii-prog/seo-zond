@@ -47,7 +47,8 @@ class Api:
     def open_help(self):
         log_startup("open_help called")
         html_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui', 'help.html')
-        webview.create_window('Довідка SEO ZOND', url=f'file:///{html_file}'.replace('\\', '/'), width=1050, height=750)
+        import webbrowser
+        webbrowser.open(f'file:///{html_file}'.replace('\\', '/'))
 
     def set_window(self, window):
         self.window = window
