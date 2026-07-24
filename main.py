@@ -13,10 +13,20 @@ log_startup("Imports starting")
 import webview
 import json
 import os
-import csv
+import sys
 import threading
+import logging
+import time
+import csv
 import tempfile
 import uuid
+
+# Explicit imports for PyInstaller to bundle Qt GUI backend
+import PySide6.QtCore
+import PySide6.QtGui
+import PySide6.QtWebEngineCore
+import PySide6.QtWebEngineWidgets
+import PySide6.QtWidgets
 
 # Force unique cache directory to prevent WebView2 lockups on subsequent launches
 os.environ["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tempfile.gettempdir(), f"seo_zond_{uuid.uuid4().hex}")
@@ -372,7 +382,7 @@ def start_app():
     window.events.closed += on_closed
     
     log_startup("Starting webview")
-    webview.start(private_mode=False)
+    webview.start(gui='qt', private_mode=False)
     log_startup("Webview stopped")
 
 if __name__ == '__main__':
