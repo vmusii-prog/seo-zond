@@ -230,12 +230,21 @@
                 <select x-model="settings.crawlMode" class="input-box bg-white font-medium" :disabled="status === 'running'">
                     <option value="spider">Spider (Автоматично)</option>
                     <option value="list">Список (Тільки задані URL)</option>
+                    <option value="sitemap">Sitemap (XML)</option>
                 </select>
             </div>
 
             <div class="flex-1 flex items-center gap-2">
                 <template x-if="settings.crawlMode === 'spider'">
                     <input type="text" x-model="startUrl" class="input-box w-full" placeholder="Введіть початковий URL (напр. https://shafa.ua/)" :disabled="status === 'running'" spellcheck="false">
+                </template>
+                <template x-if="settings.crawlMode === 'sitemap'">
+                    <div class="flex-1 flex items-center gap-3">
+                        <input type="text" x-model="sitemapUrl" class="input-box w-full" placeholder="URL sitemap (https://shafa.ua/sitemap.xml) або просто сайт (https://shafa.ua/) — тоді sitemap береться з robots.txt" :disabled="status === 'running'" spellcheck="false" title="Можна вказати кілька sitemap через пробіл">
+                        <label class="flex items-center gap-1.5 text-xs text-gray-700 whitespace-nowrap cursor-pointer" title="Не завантажувати сторінки, а лише вивести список URL з sitemap, що підходять під правила Include/Exclude. Дуже швидко.">
+                            <input type="checkbox" x-model="settings.sitemapUrlsOnly" @change="persistSettings()" :disabled="status === 'running'"> Лише список URL
+                        </label>
+                    </div>
                 </template>
                 <template x-if="settings.crawlMode === 'list'">
                     <div class="flex-1 flex items-center gap-2">
@@ -272,6 +281,7 @@
                 <div class="stat-box flex items-center gap-2"><span>Помилки:</span> <span class="font-bold text-red-600" x-text="stats.errors">0</span></div>
                 <div class="stat-box flex items-center gap-2"><span>Редиректи:</span> <span class="font-bold text-orange-600" x-text="stats.redirects">0</span></div>
                 <div class="stat-box flex items-center gap-2"><span>NoIndex:</span> <span class="font-bold text-purple-600" x-text="stats.noindex">0</span></div>
+                <div class="stat-box flex items-center gap-2" x-show="stats.transit > 0" title="Сторінки, які не підходять під правила Include, але скануються лише для пошуку посилань на потрібні сторінки. У звіт не потрапляють."><span>Транзитні:</span> <span class="font-bold text-gray-500" x-text="stats.transit">0</span></div>
                 
                 <div class="flex-1 flex justify-end gap-2">
                     <button @click="loadProject()" :disabled="status === 'running'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-folder-open"></i> Проект</button>
@@ -322,7 +332,10 @@
                             <th style="width: 60px; text-align: center;" @click="sortBy('depth')" :class="{'active-sort': sortKey === 'depth'}">Глибина<span class="sort-icon" x-text="getSortIcon('depth')"></span></th>
                             <th style="width: 120px;" @click="sortBy('type')" :class="{'active-sort': sortKey === 'type'}">Тип<span class="sort-icon" x-text="getSortIcon('type')"></span></th>
                             <th style="width: 70px; text-align: center;" @click="sortBy('noindex')" :class="{'active-sort': sortKey === 'noindex'}">NoIndex<span class="sort-icon" x-text="getSortIcon('noindex')"></span></th>
-                            <th style="width: 60px; text-align: center;" @click="sortBy('language')" :class="{'active-sort': sortKey === 'language'}">Мова<span class="sort-icon" x-text="getSortIcon('language')"></span></th>
+                            <th style="width: 60px; text-align: center;" @click="sortBy('lang')" :class="{'active-sort': sortKey === 'lang'}">Мова<span class="sort-icon" x-text="getSortIcon('lang')"></span></th>
+                            <template x-if="hasLastmod">
+                                <th style="width: 110px;" @click="sortBy('lastmod')" :class="{'active-sort': sortKey === 'lastmod'}">Lastmod<span class="sort-icon" x-text="getSortIcon('lastmod')"></span></th>
+                            </template>
                             <template x-if="settings.parseImages">
                                 <th style="width: 80px; text-align: center;" @click="sortBy('img_total')" :class="{'active-sort': sortKey === 'img_total'}">Зобр. Всього<span class="sort-icon" x-text="getSortIcon('img_total')"></span></th>
                             </template>
@@ -347,12 +360,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-for="(item, index) in filteredAndSortedResults" :key="item.url || index">
+                        <template x-for="(item, index) in visibleResults" :key="item.url || index">
                             <tr>
                                 <td style="text-align: center; color: var(--text-muted);" x-text="index + 1"></td>
                                 <td><div class="truncate-cell" x-text="item.url" :title="item.url"></div></td>
                                 <td style="text-align: center;">
-                                    <span :class="item.status == 200 ? 'text-green-600 font-medium' : 'text-red-600 font-medium'" x-text="item.status"></span>
+                                    <span :class="item.status == 200 ? 'text-green-600 font-medium' : (item.status === '-' ? 'text-gray-400' : 'text-red-600 font-medium')" x-text="item.status"></span>
                                 </td>
                                 <td><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
                                 <td><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
@@ -363,6 +376,9 @@
                                 <td x-text="item.type"></td>
                                 <td style="text-align: center;" x-text="item.noindex"></td>
                                 <td style="text-align: center;" x-text="item.lang"></td>
+                                <template x-if="hasLastmod">
+                                    <td x-text="item.lastmod || '-'"></td>
+                                </template>
                                 <template x-if="settings.parseImages">
                                     <td style="text-align: center;" x-text="item.img_total"></td>
                                 </template>
@@ -392,7 +408,13 @@
             </div>
             
             <div class="h-6 bg-gray-100 border-t border-gray-300 flex items-center px-4 text-[11px] text-gray-500">
-                <span x-text="status === 'running' ? 'Статус: Сканування...' : 'Статус: Готово'"></span>
+                <span x-text="status === 'running' ? (stats.phase === 'sitemap' ? 'Статус: Читаю sitemap...' : (stats.phase === 'browser' ? 'Статус: Запускаю браузер...' : 'Статус: Сканування...')) : 'Статус: Готово'"></span>
+                <span x-show="settings.renderJs && !(settings.crawlMode === 'sitemap' && settings.sitemapUrlsOnly)" class="ml-3 px-1.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap cursor-pointer" @click="openSettings('speed')" title="Сторінки відкриваються в браузері. Вимкнути — у «Правила Spider» або «Ресурси»">JS-рендеринг увімкнено</span>
+                <span x-show="stats.message" class="ml-3 truncate text-gray-600" x-text="'· ' + stats.message" :title="stats.message"></span>
+                <span x-show="filteredAndSortedResults.length > displayLimit" class="ml-auto whitespace-nowrap pl-3">
+                    Показано <span x-text="displayLimit"></span> з <span x-text="filteredAndSortedResults.length"></span> (експорт містить усі)
+                    <button @click="displayLimit += 5000" class="text-blue-600 hover:underline ml-1">Показати ще</button>
+                </span>
             </div>
         </div>
 
@@ -471,7 +493,7 @@
                 
                 <!-- Spider Rules -->
                 <div x-show="activeSettings === 'spider'">
-                    <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">Тут ви можете налаштувати правила фільтрації посилань. Ви можете вказати <b>регулярний вираз</b> або просто перелічити шматки URL <b>через кому</b> (наприклад: <code class="bg-gray-100 rounded">/women/, /rewrite/</code>). Якщо вказані правила Include, скануватимуться <b>тільки</b> посилання, що збігаються з ними. Правила Exclude ігноруються завжди.</p>
+                    <p class="text-xs text-gray-500 mb-4 border-l-2 border-blue-500 pl-2">Тут ви можете налаштувати правила фільтрації посилань. Ви можете вказати <b>регулярний вираз</b> або просто перелічити шматки URL <b>через кому</b> (наприклад: <code class="bg-gray-100 rounded">/women/, /rewrite/</code>). Якщо вказані правила Include, у звіт потрапляють <b>тільки</b> сторінки, що збігаються з ними. Правила Exclude не скануються ніколи.</p>
                     
                     <div class="mb-6">
                         <div class="flex justify-between items-center mb-2">
@@ -499,6 +521,34 @@
                             </div>
                         </template>
                         <div x-show="settings.excludeRules.length === 0" class="text-xs text-gray-400 italic">Жодних обмежень.</div>
+                    </div>
+
+                    <div class="mt-6 border-t border-gray-200 pt-4">
+                        <label class="flex items-center gap-2 text-sm font-bold text-gray-800 mb-1 cursor-pointer">
+                            <input type="checkbox" x-model="settings.renderJs" @change="persistSettings()"> Рендеринг JavaScript
+                        </label>
+                        <p class="text-xs text-gray-500">Для сайтів, де без JS сторінка порожня: сторінки відкриваються у прихованому Edge/Chrome, і парситься HTML після виконання JavaScript. Повільніше. Вкладки, очікування і таймаут — у розділі <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('speed')">«Ресурси»</a>.</p>
+                    </div>
+
+                    <div class="mt-6 border-t border-gray-200 pt-4">
+                        <h3 class="text-sm font-bold text-gray-800 mb-1">Транзитні сторінки (пошук точок входу)</h3>
+                        <p class="text-xs text-gray-500 mb-2">Коли задані правила Include, краулер може проходити і через інші сторінки сайту (головна, категорії, бренди), щоб знайти посилання на потрібні. Такі сторінки <b>не показуються у звіті</b> і завантажуються у «легкому» режимі (лише посилання). Першими перевіряються сторінки, знайдені там, де було найбільше потрібних посилань.</p>
+                        <p class="text-xs text-gray-500 mb-2">Бюджет — скільки транзитних сторінок підряд можна перевірити, не знайшовши жодного нового потрібного URL. Кожна нова знайдена сторінка знову поповнює бюджет. 0 — не ходити за межі правил Include (стара поведінка).</p>
+                        <div class="flex items-center gap-2">
+                            <input type="number" x-model.number="settings.transitBudget" @input.debounce.500ms="persistSettings()" class="input-box w-24" min="0" step="10">
+                            <span class="text-xs text-gray-500">URL</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 border-t border-gray-200 pt-4">
+                        <h3 class="text-sm font-bold text-gray-800 mb-1">Режим Sitemap</h3>
+                        <p class="text-xs text-gray-500 mb-2">Вкажіть URL sitemap.xml (підтримуються sitemap index, .xml.gz і текстові sitemap) або адресу сайту — тоді sitemap знаходиться через robots.txt. Правила Include / Exclude застосовуються до URL із sitemap.</p>
+                        <label class="flex items-center gap-2 text-xs text-gray-700 mb-2 cursor-pointer">
+                            <input type="checkbox" x-model="settings.sitemapUrlsOnly" @change="persistSettings()"> Лише список URL (не завантажувати сторінки — найшвидше)
+                        </label>
+                        <label class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer" :class="{'opacity-50': settings.sitemapUrlsOnly}">
+                            <input type="checkbox" x-model="settings.sitemapFollowLinks" @change="persistSettings()" :disabled="settings.sitemapUrlsOnly"> Також переходити за посиланнями зі сторінок (знайти URL, яких немає в sitemap)
+                        </label>
                     </div>
                 </div>
 
@@ -671,6 +721,27 @@
                         <input type="number" x-model="settings.maxUrls" @input.debounce.500ms="persistSettings()" class="input-box w-32" min="1" step="100">
                     </div>
                     
+                    <div class="border-t border-gray-200 pt-4 mb-6">
+                        <label class="flex items-center gap-2 text-xs font-bold text-gray-700 mb-2 cursor-pointer">
+                            <input type="checkbox" x-model="settings.renderJs" @change="persistSettings()"> Рендеринг JavaScript
+                        </label>
+                        <p class="text-[11px] text-gray-500 mb-3">Сторінки відкриваються у прихованому браузері (Microsoft Edge або Google Chrome, які вже є на комп'ютері), і парситься HTML після виконання JavaScript. Потрібно для сайтів, де без JS сторінка порожня. Сканування в кілька разів повільніше.</p>
+                        <div :class="{'opacity-50 pointer-events-none': !settings.renderJs}" class="grid grid-cols-2 gap-3 text-xs text-gray-700">
+                            <label>Вкладок браузера одночасно
+                                <input type="number" x-model.number="settings.renderConcurrency" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" min="1" max="10">
+                            </label>
+                            <label>Додаткове очікування після завантаження, мс
+                                <input type="number" x-model.number="settings.renderWaitMs" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" min="0" step="500">
+                            </label>
+                            <label>Таймаут сторінки, мс
+                                <input type="number" x-model.number="settings.renderTimeoutMs" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" min="5000" step="5000">
+                            </label>
+                            <label class="flex items-center gap-2 mt-5 cursor-pointer">
+                                <input type="checkbox" x-model="settings.renderBlockResources" @change="persistSettings()"> Не вантажити картинки та шрифти
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="border-t border-gray-200 pt-4">
                         <h3 class="text-xs font-bold text-gray-700 mb-2">Проксі</h3>
                         <select x-model="settings.proxyType" @change="persistSettings()" class="input-box w-full mb-2">
@@ -732,8 +803,11 @@
                 status: 'idle', 
                 startUrl: '',
                 urlList: '',
+                sitemapUrl: '',
+                aiSuggestions: [],
+                displayLimit: 5000,
                 results: [],
-                stats: { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 },
+                stats: { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' },
                 
                 isLoading: true,
                 loadingProgress: 5,
@@ -758,10 +832,18 @@
                 activeSettings: null,
                 
                 settings: {
-                    crawlMode: 'spider', // 'spider' or 'list'
+                    crawlMode: 'spider', // 'spider', 'list' or 'sitemap'
                     maxUrls: 10000,
                     includeRules: [],
                     excludeRules: [],
+                    transitBudget: 50,
+                    sitemapUrlsOnly: false,
+                    sitemapFollowLinks: false,
+                    renderJs: false,
+                    renderConcurrency: 3,
+                    renderWaitMs: 1000,
+                    renderTimeoutMs: 30000,
+                    renderBlockResources: true,
                     botType: 'google_desktop',
                     customUserAgent: '',
                     cookies: [], 
@@ -792,6 +874,16 @@
                     ]
                 },
                 
+                get hasLastmod() {
+                    const _len = this.results.length;
+                    return _len > 0 && this.results[0].lastmod !== undefined;
+                },
+
+                get visibleResults() {
+                    const res = this.filteredAndSortedResults;
+                    return res.length > this.displayLimit ? res.slice(0, this.displayLimit) : res;
+                },
+
                 get filteredAndSortedResults() {
                     const _trackLen = this.results.length; // Force Alpine to track array mutations
                     const _sk = this.sortKey;
@@ -926,11 +1018,9 @@
                     };
                     window.onScanProgress = (progress) => {
                         this.stats = progress.stats;
-                        if(progress.processed >= progress.total && progress.total > 0 && this.status === 'running') {
-                            this.status = 'idle';
-                        }
                     };
                     window.onScanFinish = (stats) => {
+                        if (stats) this.stats = stats;
                         this.status = 'idle';
                     };
                     window.onExportProgress = (current, total) => {
@@ -1155,6 +1245,9 @@
                             return;
                         }
                         urlsToScan = [url];
+                    } else if (this.settings.crawlMode === 'sitemap') {
+                        urlsToScan = this.sitemapUrl.split(/[\s,]+/).map(u => u.trim()).filter(u => u !== '');
+                        if (urlsToScan.length === 0) return;
                     } else {
                         if (!this.urlList.trim()) return;
                         urlsToScan = this.urlList.split('\n').filter(u => u.trim() !== '');
@@ -1163,7 +1256,8 @@
                     if(urlsToScan.length === 0) return;
                     
                     this.results = [];
-                    this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 };
+                    this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' };
+                    this.displayLimit = 5000;
                     this.status = 'running';
                     this.geminiStatus = 'idle';
                     this.geminiHtml = '';
@@ -1327,6 +1421,23 @@
                     this.persistSettings();
                 },
                 
+                sortBy(key) {
+                    if (this.sortKey !== key) {
+                        this.sortKey = key;
+                        this.sortDirection = 'asc';
+                    } else if (this.sortDirection === 'asc') {
+                        this.sortDirection = 'desc';
+                    } else {
+                        this.sortKey = '';
+                        this.sortDirection = 'none';
+                    }
+                },
+
+                getSortIcon(key) {
+                    if (this.sortKey !== key || this.sortDirection === 'none') return '↕';
+                    return this.sortDirection === 'asc' ? '▲' : '▼';
+                },
+
                 persistSettings() {
                     if(window.pywebview) {
                         window.pywebview.api.save_settings(JSON.parse(JSON.stringify(this.settings)));

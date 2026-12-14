@@ -34,6 +34,15 @@ os.environ["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tempfile.gettempdir(), f"
 from crawler import Crawler
 log_startup("Imports finished")
 
+def _all_keys(rows):
+    """Union of keys of all rows (in first-seen order) - rows may have different columns."""
+    keys = {}
+    for row in rows:
+        for k in row.keys():
+            keys.setdefault(k, None)
+    return list(keys)
+
+
 class Api:
     def __init__(self):
         self.window = None
@@ -258,10 +267,10 @@ class Api:
                     if self.window: self.window.evaluate_js(f"window.onExportError('No data to export')")
                     return
                 
-                keys = data[0].keys()
+                keys = _all_keys(data)
                 total = len(data)
                 with open(path, 'w', newline='', encoding='utf-8') as output_file:
-                    dict_writer = csv.DictWriter(output_file, fieldnames=keys)
+                    dict_writer = csv.DictWriter(output_file, fieldnames=keys, restval='', extrasaction='ignore')
                     dict_writer.writeheader()
                     for i, row in enumerate(data):
                         dict_writer.writerow(row)
@@ -295,7 +304,7 @@ class Api:
                     if self.window: self.window.evaluate_js(f"window.onExportSuccess('{path.replace(chr(92), '/')}')")
                     return
                     
-                keys = list(data[0].keys())
+                keys = _all_keys(data)
                 ws.append(keys)
                 total = len(data)
                 for i, row in enumerate(data):
@@ -366,11 +375,48 @@ class Api:
 
 if __name__ == '__main__':
     log_startup("Main block started")
+def _resource_path(*parts):
+    """Path to a bundled resource both when run from source and from a PyInstaller build."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, *parts)
+
+
+def _app_icon_path():
+    for name in ("icon.ico", "icon.png"):
+        p = _resource_path("ui", name)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _set_windows_app_id():
+    """Without an explicit AppUserModelID Windows groups the window under python/Qt
+    and shows a blank (or Python) icon in the taskbar."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Shafa.SEOZond.App")
+    except Exception as e:
+        log_startup(f"AppUserModelID failed: {e}")
+
+
 def start_app():
     log_startup("start_app called")
+    _set_windows_app_id()
+    icon_path = _app_icon_path()
+    log_startup(f"Icon path: {icon_path}")
     api = Api()
     log_startup("Creating webview window")
-    window = webview.create_window('SEO ZOND', 'ui/index.html', width=1300, height=800, min_size=(1000, 600), js_api=api)
+    # The UI is served from a fixed local address, so the embedded browser caches it.
+    # Adding the file's modification time to the URL forces a fresh copy after every update.
+    try:
+        ui_version = int(os.path.getmtime(_resource_path("ui", "index.html")))
+    except OSError:
+        ui_version = int(time.time())
+    ui_url = f'ui/index.html?v={ui_version}'
+    log_startup(f"UI url: {ui_url}")
+    window = webview.create_window('SEO ZOND', ui_url, width=1300, height=800, min_size=(1000, 600), js_api=api)
     api.set_window(window)
     
     def on_loaded():
@@ -383,7 +429,11 @@ def start_app():
     window.events.closed += on_closed
     
     log_startup("Starting webview")
-    webview.start(gui='qt', private_mode=False)
+    try:
+        webview.start(gui='qt', private_mode=False, icon=icon_path)
+    except TypeError:
+        # very old pywebview without the icon argument
+        webview.start(gui='qt', private_mode=False)
     log_startup("Webview stopped")
 
 if __name__ == '__main__':

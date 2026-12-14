@@ -1,11 +1,29 @@
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, SoupStrainer
 import threading
 import time
-from urllib.parse import urlparse, urljoin
+import gzip
+from urllib.parse import urlparse, urljoin, urlunparse
 import re
 from collections import deque
 import concurrent.futures
+import heapq
+import itertools
+
+# Links to files like these are never used as "transit" pages - they can't contain links
+ASSET_EXT_RE = re.compile(
+    r'\.(jpe?g|png|gif|webp|svg|ico|bmp|avif|tiff?|css|js|mjs|json|xml|gz|zip|rar|7z|tar|pdf|docx?|xlsx?|pptx?|csv|'
+    r'mp3|mp4|m4a|avi|mov|webm|wav|ogg|woff2?|ttf|otf|eot|txt|exe|apk|dmg)$', re.I)
+
+# Safety cap for the queue of non-matching ("transit") links waiting to be visited
+TRANSIT_QUEUE_LIMIT = 50000
+
+
+def _local_name(tag):
+    if not isinstance(tag, str):
+        return ""
+    return tag.rsplit('}', 1)[-1].lower()
+
 
 class Crawler:
     def __init__(self, urls, settings, on_result_cb, on_progress_cb, on_finish_cb):
@@ -13,50 +31,87 @@ class Crawler:
         self.on_result_cb = on_result_cb
         self.on_progress_cb = on_progress_cb
         self.on_finish_cb = on_finish_cb
-        self.on_finish_cb = on_finish_cb
         self.is_running = False
         self.pause_event = threading.Event()
-        self.pause_event.set() # Not paused by default
+        self.pause_event.set()  # Not paused by default
         self.thread = None
-        
-        self.mode = self.settings.get("crawlMode", "list") # 'list' or 'spider'
-        
-        self.queue = deque()
-        self.visited = set()
-        
-        # In spider mode, usually we start with 1 URL, but we'll accept all just in case
-        for u in urls:
-            u_clean = u.strip()
-            if u_clean:
-                self.queue.append(u_clean)
-                
-        # To enforce domain boundaries in spider mode
+
+        # 'list'    - only the given URLs
+        # 'spider'  - follow links from the start URL
+        # 'sitemap' - take URLs from sitemap.xml (optionally follow links from them too)
+        self.mode = self.settings.get("crawlMode", "list")
+        self.start_urls = [u.strip() for u in urls if u and u.strip()]
+
+        try:
+            self.max_urls = max(1, int(self.settings.get("maxUrls", 10000) or 10000))
+        except (TypeError, ValueError):
+            self.max_urls = 10000
+        try:
+            self.transit_budget = max(0, int(self.settings.get("transitBudget", 50)))
+        except (TypeError, ValueError):
+            self.transit_budget = 50
+
+        self.sitemap_urls_only = bool(self.settings.get("sitemapUrlsOnly", False))
+        # JavaScript rendering through a headless browser (Edge/Chrome)
+        self.render_js = bool(self.settings.get("renderJs", False))
+        self.renderer = None
+        self.render_status = ""
+        self._ua = None
+        self._cookies = {}
+        self._proxy = None
+        self.sitemap_follow_links = bool(self.settings.get("sitemapFollowLinks", False))
+        self.follow_links = self.mode == "spider" or (self.mode == "sitemap" and self.sitemap_follow_links)
+
+        self.include_rules = self._parse_rules(self.settings.get("includeRules", []))
+        self.exclude_rules = self._parse_rules(self.settings.get("excludeRules", []))
+
+        self.lock = threading.Lock()
+        # Pages that match the Include rules (or every page when there are no Include rules).
+        # These are the pages that end up in the report.
+        self.q_match = deque()
+        # Pages that do NOT match the Include rules. They are fetched only to find links
+        # to matching pages and are never shown in the report.
+        # Priority queue: links found on pages with MORE matching links go first
+        # (a category page listing 50 products is a better place to look than a /help/ page).
+        self.q_transit = []      # heap of (-score, seq, url)
+        self._seq = itertools.count()
+        self.forced = set()      # start URLs: always fetched even if they don't match the rules
+        self.seen = set()        # every URL that was ever put into any queue
+        self.matched_count = 0   # matching URLs put into the queue (= "total" in the UI)
+        self.transit_spent = 0   # transit pages fetched since the last NEW matching URL was found
+        self.lastmod = {}        # url -> lastmod (sitemap mode)
+        self.sitemap_summary = ""
+
         self.base_domains = set()
         if self.mode == "spider":
-            for u in self.queue:
-                domain = urlparse(u).netloc
-                if domain:
-                    self.base_domains.add(domain)
+            for u in self.start_urls:
+                self._add_base_domain(u)
 
         self.stats = {
-            "total": len(self.queue) if self.mode == "list" else 0, # In spider mode, total is dynamic
+            "total": len(self.start_urls) if self.mode == "list" else 0,
             "processed": 0,
             "errors": 0,
             "redirects": 0,
             "noindex": 0,
-            "without_seo": 0
+            "without_seo": 0,
+            "transit": 0,
+            "transit_left": self.transit_budget,
+            "phase": "crawl",
+            "message": ""
         }
         self.results_batch = []
         self.last_update_time = time.time()
 
+    # ------------------------------------------------------------------ control
+
     def start(self):
         self.is_running = True
-        self.thread = threading.Thread(target=self._crawl_loop, daemon=True)
+        self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
     def stop(self):
         self.is_running = False
-        self.pause_event.set() # Unblock if paused to allow exit
+        self.pause_event.set()  # Unblock if paused to allow exit
 
     def pause(self):
         self.pause_event.clear()
@@ -64,13 +119,157 @@ class Crawler:
     def resume(self):
         self.pause_event.set()
 
-    def _crawl_loop(self):
-        speed = int(self.settings.get("speed", 5))
-        delay = 1.0 / speed if speed > 0 else 0
-        
+    # ------------------------------------------------------------------ rules / urls
+
+    @staticmethod
+    def _parse_rules(rules_list):
+        parsed = []
+        for r in rules_list or []:
+            val = (r.get("value", "") if isinstance(r, dict) else str(r)).strip()
+            if not val:
+                continue
+            if "," in val:
+                # Treat as comma-separated substrings
+                parts = [p.strip() for p in val.split(",") if p.strip()]
+                if parts:
+                    parsed.append({"type": "substrings", "value": parts})
+            else:
+                # Treat as Regex
+                try:
+                    parsed.append({"type": "regex", "value": re.compile(val)})
+                except re.error:
+                    # Fallback to single substring if regex is invalid
+                    parsed.append({"type": "substrings", "value": [val]})
+        return parsed
+
+    @staticmethod
+    def _matches_rule(url, rule):
+        if rule["type"] == "substrings":
+            return any(sub in url for sub in rule["value"])
+        if rule["type"] == "regex":
+            return bool(rule["value"].search(url))
+        return False
+
+    def _is_excluded(self, url):
+        return any(self._matches_rule(url, r) for r in self.exclude_rules)
+
+    def _is_included(self, url):
+        if not self.include_rules:
+            return True
+        return any(self._matches_rule(url, r) for r in self.include_rules)
+
+    def _is_allowed_by_rules(self, url, include_rules=None, exclude_rules=None):
+        # kept for backwards compatibility
+        return not self._is_excluded(url) and self._is_included(url)
+
+    @staticmethod
+    def _normalize(url):
+        """Strip #fragment, lowercase scheme/host, '' path -> '/'. Returns None for non-http links."""
+        try:
+            url = url.strip().split('#')[0]
+            p = urlparse(url)
+        except Exception:
+            return None
+        if p.scheme.lower() not in ("http", "https") or not p.netloc:
+            return None
+        return urlunparse((p.scheme.lower(), p.netloc.lower(), p.path or "/", p.params, p.query, ""))
+
+    @staticmethod
+    def _bare_host(netloc):
+        netloc = netloc.lower()
+        return netloc[4:] if netloc.startswith("www.") else netloc
+
+    def _add_base_domain(self, url):
+        netloc = urlparse(url).netloc
+        if netloc:
+            self.base_domains.add(self._bare_host(netloc))
+
+    def _domain_ok(self, url):
+        return self._bare_host(urlparse(url).netloc) in self.base_domains
+
+    # ------------------------------------------------------------------ queues (call under self.lock)
+
+    def _enqueue_match(self, url):
+        if url in self.seen or self.matched_count >= self.max_urls:
+            return False
+        self.seen.add(url)
+        self.q_match.append(url)
+        self.matched_count += 1
+        # A new matching page was found -> the search budget is refilled
+        self.transit_spent = 0
+        return True
+
+    def _enqueue_start(self, raw_url):
+        url = self._normalize(raw_url) or raw_url.strip()
+        if url in self.seen:
+            return
+        if not self._is_excluded(url) and self._is_included(url):
+            self._enqueue_match(url)
+        else:
+            # Start page does not match the Include rules: crawl it only to find links
+            self.seen.add(url)
+            self.forced.add(url)
+            heapq.heappush(self.q_transit, (-10**9, next(self._seq), url))
+
+    def _enqueue_links(self, raw_links, parent_is_match):
+        """Classify links found on a page. Matching ones go to the report queue,
+        the rest become transit candidates prioritised by how 'productive' the parent page is."""
+        matching, transit = [], []
+        uniq = set()
+        for raw in raw_links:
+            url = self._normalize(raw)
+            if not url or url in uniq:
+                continue
+            uniq.add(url)
+            if not self._domain_ok(url) or self._is_excluded(url):
+                continue
+            if self._is_included(url):
+                matching.append(url)
+            else:
+                transit.append(url)
+
+        for url in matching:
+            self._enqueue_match(url)
+
+        if self.transit_budget <= 0:
+            return
+        # score = number of matching links on the parent page (+ small bonus if parent itself matches)
+        score = len(matching) * 2 + (1 if parent_is_match else 0)
+        for url in transit:
+            if url in self.seen:
+                continue
+            if ASSET_EXT_RE.search(urlparse(url).path):
+                continue
+            if len(self.q_transit) >= TRANSIT_QUEUE_LIMIT:
+                break
+            self.seen.add(url)
+            heapq.heappush(self.q_transit, (-score, next(self._seq), url))
+
+    def _next_task(self):
+        """Returns (url, is_transit) or None if there is nothing (allowed) left to crawl."""
+        if self.q_match:
+            return self.q_match.popleft(), False
+        if self.q_transit:
+            url = self.q_transit[0][2]
+            if url in self.forced:
+                heapq.heappop(self.q_transit)
+                return url, True
+            if self.transit_spent >= self.transit_budget:
+                return None  # budget for searching is exhausted
+            heapq.heappop(self.q_transit)
+            self.transit_spent += 1
+            return url, True
+        return None
+
+    def _transit_pending(self):
+        return len(self.q_transit)
+
+    # ------------------------------------------------------------------ session
+
+    def _build_session(self):
         bot_type = self.settings.get("botType", "google_desktop")
         user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        
+
         if bot_type == "google_desktop":
             user_agent = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
         elif bot_type == "google_mobile":
@@ -78,177 +277,480 @@ class Crawler:
         elif bot_type == "bing":
             user_agent = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
         elif bot_type == "custom":
-            user_agent = self.settings.get("customUserAgent", user_agent)
-            
-        headers = {
-            "User-Agent": user_agent
-        }
-        
+            user_agent = self.settings.get("customUserAgent", user_agent) or user_agent
+
         cookies = {}
         for cookie in self.settings.get("cookies", []):
             c_name = cookie.get("name", "").strip()
             c_val = cookie.get("value", "").strip()
             if c_name:
                 cookies[c_name] = c_val
-            
+
         proxies = None
-        proxy_type = self.settings.get("proxyType", "none")
-        if proxy_type == "custom":
+        if self.settings.get("proxyType", "none") == "custom":
             custom_proxy = self.settings.get("customProxy", "")
             if custom_proxy:
-                proxies = {
-                    "http": custom_proxy,
-                    "https": custom_proxy
-                }
+                proxies = {"http": custom_proxy, "https": custom_proxy}
+
+        self._ua, self._cookies = user_agent, cookies
+        self._proxy = proxies["http"] if proxies else None
 
         session = requests.Session()
-        session.headers.update(headers)
+        session.headers.update({"User-Agent": user_agent})
         if cookies:
             session.cookies.update(cookies)
         if proxies:
             session.proxies.update(proxies)
 
-        max_urls = int(self.settings.get("maxUrls", 10000))
+        workers = self._workers()
+        adapter = requests.adapters.HTTPAdapter(pool_connections=workers + 5, pool_maxsize=workers + 5)
+        session.mount("http://", adapter)
+        session.mount("https://", adapter)
+        return session
 
-        def parse_rules(rules_list):
-            parsed = []
-            for r in rules_list:
-                val = r.get("value", "").strip()
-                if not val:
-                    continue
-                if "," in val:
-                    # Treat as comma-separated substrings
-                    parts = [p.strip() for p in val.split(",") if p.strip()]
-                    if parts:
-                        parsed.append({"type": "substrings", "value": parts})
-                else:
-                    # Treat as Regex
-                    try:
-                        parsed.append({"type": "regex", "value": re.compile(val)})
-                    except re.error:
-                        # Fallback to single substring if regex is invalid
-                        parsed.append({"type": "substrings", "value": [val]})
-            return parsed
+    def _workers(self):
+        try:
+            return max(1, int(self.settings.get("speed", 5)))
+        except (TypeError, ValueError):
+            return 5
 
-        include_rules = parse_rules(self.settings.get("includeRules", []))
-        exclude_rules = parse_rules(self.settings.get("excludeRules", []))
+    # ------------------------------------------------------------------ progress
 
-        import concurrent.futures
+    def _emit_progress(self, force=False):
+        now = time.time()
+        if not force and now - self.last_update_time < 0.5:
+            return
+        if self.results_batch:
+            batch, self.results_batch = self.results_batch, []
+            self.on_result_cb(batch)
+        if self.mode != "list":
+            self.stats["total"] = self.matched_count
+        self.stats["transit_left"] = max(0, self.transit_budget - self.transit_spent)
+        self.on_progress_cb({
+            "processed": self.stats["processed"],
+            "total": self.stats["total"],
+            "stats": dict(self.stats)
+        })
+        self.last_update_time = now
 
-        queue_lock = threading.Lock()
-        stats_lock = threading.Lock()
-        max_workers = max(1, speed)
+    # ------------------------------------------------------------------ main
 
-        def process_task(url):
+    def _run(self):
+        try:
+            session = self._build_session()
+            if self.mode == "sitemap":
+                self._load_sitemaps(session)
+                if not self.is_running:
+                    return
+                if self.sitemap_urls_only:
+                    self._report_sitemap_urls()
+                    return
+                if self.follow_links:
+                    with self.lock:
+                        for u in list(self.q_match) + [t[2] for t in self.q_transit]:
+                            self._add_base_domain(u)
+                if not self.q_match and not self.q_transit:
+                    return  # keep the sitemap error message
+            elif self.mode == "spider":
+                with self.lock:
+                    for u in self.start_urls:
+                        self._enqueue_start(u)
+            else:  # list
+                for u in self.start_urls:
+                    u = u.split('#')[0]
+                    if u not in self.seen:
+                        self.seen.add(u)
+                        self.q_match.append(u)
+                        self.matched_count += 1
+            if self.render_js:
+                if not self._start_renderer():
+                    return
+            self.stats["phase"] = "crawl"
+            self.stats["message"] = self.render_status if self.renderer else ""
+            self._crawl_loop(session)
+            if self.renderer and not self.stats["message"]:
+                self.stats["message"] = self.render_status
+            if self.mode == "sitemap" and not self.stats["message"]:
+                self.stats["message"] = getattr(self, "sitemap_summary", "")
+        except Exception as e:
+            self.stats["message"] = f"Помилка: {e}"
+        finally:
+            self.is_running = False
+            if self.renderer:
+                try:
+                    self.renderer.stop()
+                except Exception:
+                    pass
             try:
-                res, links = self._process_url(session, url)
-                return url, res, links
-            except Exception as e:
-                return url, {"status": "Error", "url": url}, []
+                self._emit_progress(force=True)
+            except Exception:
+                pass
+            self.on_finish_cb(self.stats)
+
+    def _start_renderer(self):
+        from renderer import Renderer, RendererError
+        self.stats["phase"] = "browser"
+        self.stats["message"] = "Запускаю браузер для рендерингу JavaScript..."
+        self._emit_progress(force=True)
+
+        def _int(key, default):
+            try:
+                return int(self.settings.get(key, default))
+            except (TypeError, ValueError):
+                return default
+
+        self.renderer = Renderer(
+            user_agent=self._ua,
+            cookies=self._cookies,
+            proxy=self._proxy,
+            concurrency=min(self._workers(), max(1, _int("renderConcurrency", 3))),
+            wait_ms=_int("renderWaitMs", 1000),
+            timeout_ms=_int("renderTimeoutMs", 30000),
+            block_resources=bool(self.settings.get("renderBlockResources", True)),
+        )
+        try:
+            self.renderer.start()
+        except Exception as e:
+            self.renderer = None
+            self.stats["message"] = f"Не вдалося запустити браузер: {e}"
+            return False
+        self.render_status = f"JS-рендеринг: {self.renderer.browser_name}"
+        return True
+
+    def _fetch(self, session, url):
+        if self.renderer:
+            return self.renderer.fetch(url)
+        return session.get(url, timeout=10, allow_redirects=True)
+
+    def _crawl_loop(self, session):
+        max_workers = self._workers()
+
+        def process_task(url, is_transit):
+            try:
+                res, links = self._process_url(session, url, light=is_transit)
+                return res, links
+            except Exception:
+                return {"status": "Error", "url": url}, []
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-            futures = set()
-            while self.is_running and (self.queue or futures):
+            futures = {}
+            while self.is_running:
                 self.pause_event.wait()
                 if not self.is_running:
                     break
-                    
-                with queue_lock:
-                    while len(futures) < max_workers and self.queue and self.is_running:
-                        url = self.queue.popleft()
-                        url = url.split('#')[0]
-                        if url in self.visited:
-                            continue
-                        self.visited.add(url)
-                        futures.add(executor.submit(process_task, url))
-                
+
+                with self.lock:
+                    while len(futures) < max_workers:
+                        task = self._next_task()
+                        if task is None:
+                            break
+                        url, is_transit = task
+                        futures[executor.submit(process_task, url, is_transit)] = (url, is_transit)
+
                 if not futures:
-                    time.sleep(0.1)
-                    continue
-                    
-                done, futures = concurrent.futures.wait(futures, return_when=concurrent.futures.FIRST_COMPLETED, timeout=0.5)
-                
+                    break  # nothing in flight and nothing allowed to start -> done
+
+                done, _ = concurrent.futures.wait(list(futures), return_when=concurrent.futures.FIRST_COMPLETED, timeout=0.5)
+
                 for future in done:
-                    if not self.is_running:
-                        break
+                    url, is_transit = futures.pop(future)
                     try:
-                        url, result, new_links = future.result()
-                        
-                        with queue_lock:
-                            if self.mode == "spider" and new_links:
-                                for link in new_links:
-                                    link = link.split('#')[0]
-                                    if link not in self.visited and len(self.visited) + len(self.queue) < max_urls:
-                                        link_domain = urlparse(link).netloc
-                                        if link_domain in self.base_domains:
-                                            if self._is_allowed_by_rules(link, include_rules, exclude_rules):
-                                                self.queue.append(link)
-                                                
-                        with stats_lock:
-                            self.stats["processed"] += 1
-                            if self.mode == "spider":
-                                self.stats["total"] = len(self.visited) + len(self.queue)
-                                
-                            if result.get("status", 0) == "Error" or (isinstance(result.get("status", 0), int) and result.get("status", 0) >= 400):
-                                self.stats["errors"] += 1
-                            if result.get("redirect") and result.get("redirect") != "-":
-                                self.stats["redirects"] += 1
-                            if result.get("noindex") == "Так":
-                                self.stats["noindex"] += 1
-                            if result.get("seoLength", 0) == 0:
-                                self.stats["without_seo"] += 1
-                                
-                            self.results_batch.append(result)
-                            
+                        result, new_links = future.result()
+                    except Exception:
+                        result, new_links = {"status": "Error", "url": url}, []
+
+                    if self.follow_links and new_links:
+                        with self.lock:
+                            self._enqueue_links(new_links, parent_is_match=not is_transit)
+
+                    if is_transit:
+                        self.stats["transit"] += 1
+                        continue
+
+                    if url in self.lastmod:
+                        result["lastmod"] = self.lastmod[url]
+                    elif self.mode == "sitemap":
+                        result["lastmod"] = "-"
+
+                    st = result.get("status", 0)
+                    self.stats["processed"] += 1
+                    if st == "Error" or (isinstance(st, str) and st.startswith("Error")) or (isinstance(st, int) and st >= 400):
+                        self.stats["errors"] += 1
+                    if result.get("redirect") and result.get("redirect") != "-":
+                        self.stats["redirects"] += 1
+                    if result.get("noindex") == "Так":
+                        self.stats["noindex"] += 1
+                    if result.get("seoLength", 0) == 0:
+                        self.stats["without_seo"] += 1
+                    self.results_batch.append(result)
+
+                if self.follow_links and self.include_rules:
+                    with self.lock:
+                        if not self.q_match and self._transit_pending():
+                            self.stats["message"] = f"Пошук нових сторінок: залишилось {max(0, self.transit_budget - self.transit_spent)} з {self.transit_budget} транзитних URL"
+                        else:
+                            self.stats["message"] = self.render_status if self.renderer else ""
+                self._emit_progress()
+
+                if self.stats["processed"] >= self.max_urls:
+                    break
+
+            if not self.is_running:
+                for f in futures:
+                    f.cancel()
+
+        if self.follow_links and self.include_rules and self.is_running:
+            if self.matched_count >= self.max_urls:
+                self.stats["message"] = f"Досягнуто ліміт {self.max_urls} URL"
+            elif self.transit_budget <= 0:
+                self.stats["message"] = "Пошук через транзитні сторінки вимкнено (бюджет = 0)"
+            elif self._transit_pending():
+                self.stats["message"] = f"Зупинено: за {self.transit_budget} транзитних URL не знайдено нових сторінок за правилами Include"
+            else:
+                self.stats["message"] = "Усі доступні сторінки знайдено"
+
+    # ------------------------------------------------------------------ sitemap
+
+    @staticmethod
+    def _looks_like_sitemap(url):
+        path = urlparse(url).path.lower()
+        return path.endswith((".xml", ".xml.gz", ".gz", ".txt")) or "sitemap" in path
+
+    def _discover_sitemaps(self, session, url):
+        """For a site URL: read Sitemap: lines from robots.txt, fallback to /sitemap.xml"""
+        p = urlparse(url)
+        root = f"{p.scheme}://{p.netloc}"
+        found = []
+        try:
+            r = session.get(root + "/robots.txt", timeout=15)
+            if r.status_code < 400:
+                for line in r.text.splitlines():
+                    if line.strip().lower().startswith("sitemap:"):
+                        sm = line.split(":", 1)[1].strip()
+                        if sm:
+                            found.append(urljoin(root + "/", sm))
+        except Exception:
+            pass
+        if not found:
+            found.append(root + "/sitemap.xml")
+        return found
+
+    def _fetch_sitemap(self, session, url):
+        """Returns (child_sitemaps, [(loc, lastmod)], error)"""
+        try:
+            r = session.get(url, timeout=60)
+        except Exception as e:
+            return [], [], f"{url}: {e}"
+        if r.status_code >= 400:
+            return [], [], f"{url}: HTTP {r.status_code}"
+        content = r.content
+        if content[:2] == b'\x1f\x8b':
+            try:
+                content = gzip.decompress(content)
+            except Exception as e:
+                return [], [], f"{url}: gzip {e}"
+
+        head = content.lstrip()[:200].lower()
+        # Plain-text sitemap: one URL per line
+        if not head.startswith(b"<"):
+            text = content.decode("utf-8", errors="ignore")
+            locs = [(l.strip(), "-") for l in text.splitlines() if l.strip().startswith(("http://", "https://"))]
+            return [], locs, None if locs else f"{url}: не схоже на sitemap"
+
+        children, locs = [], []
+        root = None
+        try:
+            from lxml import etree
+            parser = etree.XMLParser(recover=True, huge_tree=True, resolve_entities=False, no_network=True)
+            root = etree.fromstring(content, parser=parser)
+        except Exception:
+            root = None
+
+        if root is not None:
+            is_index = _local_name(root.tag) == "sitemapindex"
+            for el in root:
+                name = _local_name(el.tag)
+                if name not in ("sitemap", "url"):
+                    continue
+                loc, lastmod = None, "-"
+                for ch in el:
+                    cn = _local_name(ch.tag)
+                    if cn == "loc" and ch.text:
+                        loc = ch.text.strip()
+                    elif cn == "lastmod" and ch.text:
+                        lastmod = ch.text.strip()
+                if not loc:
+                    continue
+                if is_index or name == "sitemap":
+                    children.append(urljoin(url, loc))
+                else:
+                    locs.append((urljoin(url, loc), lastmod))
+        else:
+            # Broken XML: regex fallback
+            text = content.decode("utf-8", errors="ignore")
+            is_index = "<sitemapindex" in text[:2000].lower()
+            for m in re.finditer(r"<loc>\s*(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?\s*</loc>", text, re.I | re.S):
+                loc = m.group(1).replace("&amp;", "&").strip()
+                if is_index:
+                    children.append(urljoin(url, loc))
+                else:
+                    locs.append((urljoin(url, loc), "-"))
+
+        if not children and not locs and b"html" in head:
+            return [], [], f"{url}: це HTML-сторінка, а не sitemap"
+        return children, locs, None
+
+    def _load_sitemaps(self, session):
+        self.stats["phase"] = "sitemap"
+        self.stats["message"] = "Читаю sitemap..."
+        self._emit_progress(force=True)
+
+        pending = deque()
+        seen_sm = set()
+        for u in self.start_urls:
+            if not u.startswith(("http://", "https://")):
+                u = "https://" + u
+            sms = [u] if self._looks_like_sitemap(u) else self._discover_sitemaps(session, u)
+            for sm in sms:
+                if sm not in seen_sm:
+                    seen_sm.add(sm)
+                    pending.append(sm)
+
+        files_done = 0
+        locs_total = 0
+        errors = []
+        workers = min(self._workers(), 8)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = {}
+            while self.is_running and (pending or futures):
+                self.pause_event.wait()
+                while pending and len(futures) < workers:
+                    sm = pending.popleft()
+                    futures[ex.submit(self._fetch_sitemap, session, sm)] = sm
+                done, _ = concurrent.futures.wait(list(futures), return_when=concurrent.futures.FIRST_COMPLETED, timeout=0.5)
+                for f in done:
+                    futures.pop(f)
+                    files_done += 1
+                    try:
+                        children, locs, err = f.result()
                     except Exception as e:
-                        pass
-                        
-                with stats_lock:
-                    current_time = time.time()
-                    if current_time - self.last_update_time >= 0.5 or self.stats["processed"] >= max_urls or (not self.queue and not futures):
-                        if self.results_batch:
-                            self.on_result_cb(self.results_batch)
-                            self.results_batch = []
-                        self.on_progress_cb({
-                            "processed": self.stats["processed"],
-                            "total": self.stats["total"],
-                            "stats": self.stats
-                        })
-                        self.last_update_time = current_time
+                        children, locs, err = [], [], str(e)
+                    if err:
+                        errors.append(err)
+                    for c in children:
+                        if c not in seen_sm:
+                            seen_sm.add(c)
+                            pending.append(c)
+                    locs_total += len(locs)
+                    with self.lock:
+                        for loc, lastmod in locs:
+                            url = self._normalize(loc)
+                            if not url or url in self.seen:
+                                continue
+                            if self._is_excluded(url):
+                                continue
+                            if not self._is_included(url):
+                                # With "follow links" non-matching sitemap pages are entry points for the search
+                                if self.follow_links and self.transit_budget > 0 and len(self.q_transit) < TRANSIT_QUEUE_LIMIT:
+                                    self.seen.add(url)
+                                    heapq.heappush(self.q_transit, (-1, next(self._seq), url))
+                                continue
+                            if self._enqueue_match(url):
+                                self.lastmod[url] = lastmod
+                self.stats["message"] = (f"Sitemap: оброблено файлів {files_done} (у черзі {len(pending) + len(futures)}), "
+                                         f"URL у sitemap {locs_total}, підходять під правила {self.matched_count}")
+                if errors:
+                    self.stats["message"] += f", помилок {len(errors)}"
+                self._emit_progress()
+                if self.matched_count >= self.max_urls:
+                    self.stats["message"] += f". Досягнуто ліміт {self.max_urls} URL"
+                    break
 
-                    if self.stats["processed"] >= max_urls:
-                        self.is_running = False
-                        break
+        self.sitemap_errors = errors
+        self.sitemap_summary = self.stats["message"]
+        if not self.matched_count and not self.q_transit:
+            msg = "У sitemap не знайдено URL, що підходять під правила"
+            if errors:
+                msg += ". Помилки: " + "; ".join(errors[:3])
+            self.stats["message"] = msg
+        self._emit_progress(force=True)
 
-        self.is_running = False
-        self.on_finish_cb(self.stats)
+    def _report_sitemap_urls(self):
+        """'URLs only' mode: report the sitemap URLs without fetching the pages."""
+        total = len(self.q_match)
+        msg = self.stats["message"]
+        while self.q_match and self.is_running:
+            url = self.q_match.popleft()
+            result = self._empty_result(url)
+            result["status"] = "-"
+            result["lastmod"] = self.lastmod.get(url, "-")
+            self._apply_url_rules(result, url)
+            self.results_batch.append(result)
+            self.stats["processed"] += 1
+            if len(self.results_batch) >= 2000:
+                self._emit_progress(force=True)
+        self.stats["message"] = msg.split(". Досягнуто")[0] + (f". Досягнуто ліміт {self.max_urls} URL" if total >= self.max_urls else "")
+        self.stats["phase"] = "done"
 
-    def _is_allowed_by_rules(self, url, include_rules, exclude_rules):
-        def matches_rule(url, rule):
-            if rule["type"] == "substrings":
-                for sub in rule["value"]:
-                    if sub in url:
-                        return True
-                return False
-            elif rule["type"] == "regex":
-                return bool(rule["value"].search(url))
-            return False
+    # ------------------------------------------------------------------ page processing
 
-        # Exclude takes precedence
-        for ex_rule in exclude_rules:
-            if matches_rule(url, ex_rule):
-                return False
-                
-        # If include rules exist, must match at least one
-        if include_rules:
-            for inc_rule in include_rules:
-                if matches_rule(url, inc_rule):
-                    return True
-            return False
-            
-        return True
+    @staticmethod
+    def _empty_result(url):
+        result = {
+            "url": url,
+            "status": "Error",
+            "redirect": "-",
+            "title": "-",
+            "description": "-",
+            "canonical": "-",
+            "h1": "-",
+            "depth": 0,
+            "type": "Не визначено",
+            "noindex": "Ні",
+            "lang": "ru",
+            "seoText": "Ні",
+            "seoLength": 0,
+            "productCount": "-"
+        }
+        try:
+            result["depth"] = len([p for p in urlparse(url).path.split('/') if p])
+        except Exception:
+            pass
+        return result
 
-    def _process_url(self, session, url):
+    def _apply_url_rules(self, result, url):
+        lang_rules = self.settings.get("languageRules", [])
+        for rule in lang_rules:
+            val = rule.get("value", "")
+            if not val: continue
+            contains = rule.get("contains", True)
+            if (contains and val in url) or (not contains and val not in url):
+                result["lang"] = rule.get("name", "uk")
+                break
+
+        type_rules = self.settings.get("typeRules", [])
+        for rule in type_rules:
+            val = rule.get("value", "")
+            if not val: continue
+            match_type = rule.get("matchType", "contains")
+
+            matched = False
+            try:
+                if match_type == "contains" and val in url:
+                    matched = True
+                elif match_type == "not_contains" and val not in url:
+                    matched = True
+                elif match_type == "regex" and re.search(val, url):
+                    matched = True
+            except re.error:
+                matched = False
+
+            if matched:
+                result["type"] = rule.get("name", "Головна")
+                break
+
+    def _process_url(self, session, url, light=False):
         result = {
             "url": url,
             "status": "Error",
@@ -271,21 +773,31 @@ class Crawler:
             parsed_url = urlparse(url)
             result["depth"] = len([p for p in parsed_url.path.split('/') if p])
             
-            response = session.get(url, timeout=10, allow_redirects=True)
+            response = self._fetch(session, url)
             result["status"] = response.status_code
             
             if response.history:
                 result["redirect"] = response.url
                 
-            soup = BeautifulSoup(response.text, 'lxml')
+            if light:
+                soup = BeautifulSoup(response.text, 'lxml', parse_only=SoupStrainer(['a', 'base']))
+            else:
+                soup = BeautifulSoup(response.text, 'lxml')
             
-            # Spider link extraction
-            if self.mode == "spider" and "text/html" in response.headers.get("Content-Type", ""):
+            # Spider link extraction (relative links resolve against the final URL after redirects)
+            if self.follow_links and "html" in response.headers.get("Content-Type", "").lower():
+                base_url = response.url or url
+                base_tag = soup.find('base', href=True)
+                if base_tag:
+                    base_url = urljoin(base_url, base_tag['href'].strip())
                 for a_tag in soup.find_all('a', href=True):
                     href = a_tag['href'].strip()
-                    if href and not href.startswith('javascript:') and not href.startswith('mailto:') and not href.startswith('tel:'):
-                        absolute_url = urljoin(url, href)
-                        new_links.append(absolute_url)
+                    if href and not href.startswith(('javascript:', 'mailto:', 'tel:', '#')):
+                        new_links.append(urljoin(base_url, href))
+
+            # Transit pages are only used to discover links: skip all the heavy extraction
+            if light:
+                return result, new_links
 
             # Basic tags
             title_tag = soup.find('title')
@@ -304,32 +816,7 @@ class Crawler:
             if robots_tag and robots_tag.has_attr('content') and 'noindex' in robots_tag['content'].lower():
                 result["noindex"] = "Так"
                 
-            lang_rules = self.settings.get("languageRules", [])
-            for rule in lang_rules:
-                val = rule.get("value", "")
-                if not val: continue
-                contains = rule.get("contains", True)
-                if (contains and val in url) or (not contains and val not in url):
-                    result["lang"] = rule.get("name", "uk")
-                    break
-
-            type_rules = self.settings.get("typeRules", [])
-            for rule in type_rules:
-                val = rule.get("value", "")
-                if not val: continue
-                match_type = rule.get("matchType", "contains") 
-                
-                matched = False
-                if match_type == "contains" and val in url:
-                    matched = True
-                elif match_type == "not_contains" and val not in url:
-                    matched = True
-                elif match_type == "regex" and re.search(val, url):
-                    matched = True
-                    
-                if matched:
-                    result["type"] = rule.get("name", "Головна")
-                    break
+            self._apply_url_rules(result, url)
 
             xpaths = self.settings.get("xpaths", [])
             if xpaths:
