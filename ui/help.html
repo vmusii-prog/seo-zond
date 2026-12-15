@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Довідка SEO ZOND</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="js/tailwind.js"></script>
+    <link rel="stylesheet" href="phosphor/regular/style.css">
+    <link rel="stylesheet" href="phosphor/fill/style.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap');
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
         .sidebar-link {
             display: block;
@@ -37,198 +37,578 @@
         .markdown pre code { background-color: transparent; color: inherit; padding: 0; }
         .markdown .alert { padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; border-left: 4px solid; display: flex; gap: 0.75rem; align-items: flex-start; }
         .markdown .alert-info { background-color: #eff6ff; border-color: #3b82f6; color: #1e3a8a; }
+        .markdown ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 1rem; color: #334155; }
+        .markdown h3 { font-size: 1rem; font-weight: 600; margin-top: 1.25rem; margin-bottom: .5rem; color: #1e293b; }
+        .markdown table { width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: .875rem; }
+        .markdown th, .markdown td { border: 1px solid #e2e8f0; padding: .45rem .6rem; text-align: left; vertical-align: top; color: #334155; }
+        .markdown th { background: #f1f5f9; font-weight: 600; }
+        .markdown .kbd { display: inline-block; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; padding: 0 .35rem; font-size: .8em; background: #fff; }
+        .markdown .step { display: flex; gap: .75rem; margin-bottom: .9rem; }
+        .markdown .step-n { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; background: #5B6CFF; color: #fff; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; margin-top: .1rem; }
+        .markdown .step p { margin: 0; }
+        .markdown .alert-success { background-color: #f0fdf4; border-color: #22c55e; color: #14532d; }
         .markdown .alert-warning { background-color: #fffbeb; border-color: #f59e0b; color: #78350f; }
+
+        @font-face {
+            font-family: 'Space Grotesk';
+            font-style: normal;
+            font-weight: 700;
+            src: url('fonts/SpaceGrotesk-700-latin.woff2') format('woff2');
+        }
+        .zond-wordmark {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.01em;
+            display: inline-flex;
+            gap: 0.27em;
+            color: #0B1026;
+            white-space: nowrap;
+        }
+        .zond-grad {
+            background: linear-gradient(90deg, #5B6CFF, #8B3DFF 55%, #FF3D9A);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
+
+        /* ===== DARK THEME ===== */
+        html.dark { color-scheme: dark; }
+        html.dark body { background-color: #0B1026; color: #E6E8F2; }
+        html.dark .zond-wordmark { color: #FFFFFF; }
+        html.dark .bg-white { background-color: #121833 !important; }
+        html.dark .bg-slate-50 { background-color: #0F1530 !important; }
+        html.dark .border-slate-100, html.dark .border-slate-200 { border-color: #232B4D !important; }
+        html.dark .text-slate-800 { color: #E6E8F2 !important; }
+        html.dark .text-slate-700 { color: #C9CEE4 !important; }
+        html.dark .text-slate-400 { color: #6B7296 !important; }
+        html.dark .text-blue-600 { color: #8C99FF !important; }
+        html.dark .sidebar-link { color: #A6ACCA; }
+        html.dark .sidebar-link:hover, html.dark .sidebar-link.active { background-color: rgba(91,108,255,.14); color: #B4BCFF; }
+        html.dark .markdown h1 { color: #FFFFFF; border-bottom-color: #232B4D; }
+        html.dark .markdown h2, html.dark .markdown h3 { color: #E6E8F2; }
+        html.dark .markdown p, html.dark .markdown ul, html.dark .markdown ol, html.dark .markdown li { color: #C9CEE4; }
+        html.dark .markdown code { background-color: #1A2146; color: #FF7AB6; }
+        html.dark .markdown pre { background-color: #070A1A; }
+        html.dark .markdown .alert-info { background-color: rgba(91,108,255,.12); color: #B4BCFF; }
+        html.dark .markdown .alert-warning { background-color: rgba(245,158,11,.12); color: #FCD34D; }
+        html.dark .markdown a { color: #8C99FF; }
+        html.dark ::-webkit-scrollbar-thumb { background: #2E3763; }
+        html.dark .markdown th { background: #1A2146; color: #E6E8F2; }
+        html.dark .markdown th, html.dark .markdown td { border-color: #232B4D; color: #C9CEE4; }
+        html.dark .markdown .kbd { background: #1A2146; border-color: #2E3763; }
+        html.dark .markdown .alert-success { background-color: rgba(34,197,94,.12); color: #86EFAC; }
+        html.dark #helpSearch { background: #0F1530; border-color: #2A3258; color: #E6E8F2; }
     </style>
+    <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+    <script>
+        (function () {
+            var t = 'light';
+            try { t = localStorage.getItem('zond-theme') || 'light'; } catch (e) {}
+            if (t === 'system') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            if (t === 'dark') document.documentElement.classList.add('dark');
+        })();
+    </script>
+
 </head>
 <body class="flex h-screen overflow-hidden text-slate-800">
 
     <!-- Sidebar -->
     <aside class="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 overflow-y-auto shadow-sm z-10 relative">
         <div class="p-6 border-b border-slate-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-blue-500/30">Z</div>
+            <img src="logo-mark.svg" alt="" class="w-10 h-10">
             <div class="flex flex-col">
-                <span class="font-black tracking-wider text-slate-800 leading-none">SEO ZOND</span>
+                <span class="zond-wordmark" style="font-size:20px"><span>SEO</span><span class="zond-grad">ZOND</span></span>
                 <span class="text-[10px] text-slate-400 font-medium mt-1">by Shafa.ua</span>
             </div>
         </div>
         
         <nav class="p-4 flex-1">
-            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">Посібник користувача</div>
-            <a href="#intro" class="sidebar-link active" onclick="showSection('intro', this)"><i class="ph ph-rocket-launch mr-2"></i> Знайомство</a>
-            <a href="#bot" class="sidebar-link" onclick="showSection('bot', this)"><i class="ph ph-robot mr-2"></i> Вибір Бота та Cookie</a>
-            
-            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 mt-6 px-2">Парсинг та XPath</div>
-            <a href="#xpath" class="sidebar-link" onclick="showSection('xpath', this)"><i class="ph ph-code mr-2"></i> Що таке XPath</a>
-            <a href="#spider" class="sidebar-link" onclick="showSection('spider', this)"><i class="ph ph-bug mr-2"></i> Регулярні вирази (Spider)</a>
-            
-            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 mt-6 px-2">Інтеграції (API)</div>
-            <a href="#gemini" class="sidebar-link" onclick="showSection('gemini', this)"><i class="ph ph-sparkle mr-2"></i> Налаштування Gemini ШІ</a>
-            <a href="#serpstat" class="sidebar-link" onclick="showSection('serpstat', this)"><i class="ph ph-chart-line-up mr-2"></i> Інтеграція Serpstat</a>
+            <input id="helpSearch" type="text" placeholder="Пошук у довідці..." oninput="filterHelp(this.value)" class="w-full mb-4 px-3 py-1.5 text-sm border border-slate-200 rounded-md outline-none focus:border-blue-400">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-5 px-2 nav-group">Початок</div>
+            <a href="#intro" class="sidebar-link active" data-sec="intro" onclick="showSection('intro', this)"><i class="ph ph-rocket-launch mr-2"></i> Що таке SEO ZOND</a>
+            <a href="#quick" class="sidebar-link" data-sec="quick" onclick="showSection('quick', this)"><i class="ph ph-flag-checkered mr-2"></i> Перше сканування за 1 хвилину</a>
+            <a href="#ui" class="sidebar-link" data-sec="ui" onclick="showSection('ui', this)"><i class="ph ph-layout mr-2"></i> Що де в програмі</a>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-5 px-2 nav-group">Сканування</div>
+            <a href="#modes" class="sidebar-link" data-sec="modes" onclick="showSection('modes', this)"><i class="ph ph-path mr-2"></i> Режими: Spider, Список, Sitemap</a>
+            <a href="#rules" class="sidebar-link" data-sec="rules" onclick="showSection('rules', this)"><i class="ph ph-funnel mr-2"></i> Правила Spider (Include / Exclude)</a>
+            <a href="#scanset" class="sidebar-link" data-sec="scanset" onclick="showSection('scanset', this)"><i class="ph ph-gauge mr-2"></i> Налаштування сканування</a>
+            <a href="#bg" class="sidebar-link" data-sec="bg" onclick="showSection('bg', this)"><i class="ph ph-moon-stars mr-2"></i> Фоновий режим і автозбереження</a>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-5 px-2 nav-group">Дані</div>
+            <a href="#typelang" class="sidebar-link" data-sec="typelang" onclick="showSection('typelang', this)"><i class="ph ph-files mr-2"></i> Типи та мови сторінок</a>
+            <a href="#xpath" class="sidebar-link" data-sec="xpath" onclick="showSection('xpath', this)"><i class="ph ph-code mr-2"></i> XPath: збір своїх даних</a>
+            <a href="#results" class="sidebar-link" data-sec="results" onclick="showSection('results', this)"><i class="ph ph-table mr-2"></i> Результати, фільтри, експорт</a>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-5 px-2 nav-group">ШІ та аналітика</div>
+            <a href="#ai" class="sidebar-link" data-sec="ai" onclick="showSection('ai', this)"><i class="ph ph-sparkle mr-2"></i> ШІ-асистент</a>
+            <a href="#semantic" class="sidebar-link" data-sec="semantic" onclick="showSection('semantic', this)"><i class="ph ph-graph mr-2"></i> Семантика: дублі та канібалізація</a>
+            <a href="#serpstat" class="sidebar-link" data-sec="serpstat" onclick="showSection('serpstat', this)"><i class="ph ph-chart-line-up mr-2"></i> Serpstat</a>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-5 px-2 nav-group">Програма</div>
+            <a href="#app" class="sidebar-link" data-sec="app" onclick="showSection('app', this)"><i class="ph ph-gear-six mr-2"></i> Налаштування програми</a>
+            <a href="#faq" class="sidebar-link" data-sec="faq" onclick="showSection('faq', this)"><i class="ph ph-lifebuoy mr-2"></i> Часті проблеми</a>
+            <div id="noResults" class="hidden text-xs text-slate-400 px-2 mt-3">Нічого не знайдено</div>
         </nav>
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto bg-slate-50 relative">
+    <main class="flex-1 overflow-y-auto bg-slate-50 relative" id="helpMain">
         <div class="max-w-4xl mx-auto p-10 markdown pb-20">
-            
-            <!-- Intro Section -->
+
+            <!-- ============ INTRO ============ -->
             <section id="intro" class="content-section active">
-                <h1>Ласкаво просимо до SEO ZOND 🚀</h1>
-                <p><strong>SEO ZOND</strong> — це сучасний інструмент для глибокого аналізу та парсингу веб-сайтів, створений для SEO-спеціалістів. Програма дозволяє автоматично "сканувати" сайт (як це робить пошуковий робот), збирати всі метатеги, аналізувати структуру і витягувати будь-які специфічні дані (ціни, наявність товарів, тексти) за допомогою XPath.</p>
-                
+                <h1>Що таке SEO ZOND 🚀</h1>
+                <p><strong>SEO ZOND</strong> — програма для SEO-аудиту сайтів. Вона обходить сайт так, як це робить пошуковий робот, і збирає в таблицю все важливе про кожну сторінку: код відповіді, редиректи, Title, Description, Canonical, H1, noindex, мову, тип сторінки, зображення та будь-які ваші дані через XPath.</p>
+                <p>Далі ці дані можна відфільтрувати, вивантажити в Excel, віддати на аналіз ШІ або знайти сторінки-дублі за змістом (семантика).</p>
+
+                <h2>Для чого найчастіше використовують</h2>
+                <ul>
+                    <li>знайти биті сторінки (404, 5xx), редиректи й ланцюжки редиректів;</li>
+                    <li>перевірити Title / Description / H1: порожні, задовгі, однакові;</li>
+                    <li>знайти сторінки з noindex або неправильним canonical;</li>
+                    <li>зібрати повний список сторінок певного розділу (наприклад, усі товари <code>/tovar/</code>);</li>
+                    <li>знайти биті зображення та зображення без ALT;</li>
+                    <li>знайти дублі за змістом і канібалізацію (розділ «Семантика»);</li>
+                    <li>зібрати з сайту ціни, кількість товарів, SEO-тексти тощо (XPath).</li>
+                </ul>
+
                 <div class="alert alert-info">
                     <i class="ph-fill ph-info text-xl"></i>
-                    <div>
-                        <strong>Порада:</strong> Найголовніший принцип програми — це гнучкість. Якщо сайт не віддає дані простому боту, ви можете прикинутись Google-ботом або додати cookies вашого власного браузера!
-                    </div>
+                    <div><strong>Новачкам:</strong> почніть з розділу <a href="#quick" onclick="go('quick')">«Перше сканування за 1 хвилину»</a>, а потім подивіться <a href="#ui" onclick="go('ui')">«Що де в програмі»</a>. Решту розділів відкривайте, коли знадобиться конкретна функція. Угорі ліворуч є пошук по довідці.</div>
+                </div>
+            </section>
+
+            <!-- ============ QUICK START ============ -->
+            <section id="quick" class="content-section">
+                <h1>Перше сканування за 1 хвилину 🏁</h1>
+
+                <div class="step"><div class="step-n">1</div><p><b>Оберіть режим</b> зліва від поля адреси. Для першого разу залиште <b>Spider (Автоматично)</b>: програма сама піде за посиланнями сайту.</p></div>
+                <div class="step"><div class="step-n">2</div><p><b>Введіть адресу сайту</b>, наприклад <code>https://shafa.ua/</code>. Якщо ви вже сканували цей сайт, почніть вводити назву, і під полем з'явиться підказка з історії: оберіть її мишкою або стрілками та <span class="kbd">Enter</span>.</p></div>
+                <div class="step"><div class="step-n">3</div><p><b>(Необов'язково) Обмежте сканування.</b> Якщо потрібен не весь сайт, а лише розділ, відкрийте <b>Правила Spider</b> і додайте правило Include, наприклад <code>/tovar/</code>. Ліміт кількості сторінок задається в <b>Сканування → Ресурси</b> (за замовчуванням 10 000).</p></div>
+                <div class="step"><div class="step-n">4</div><p><b>Натисніть Start</b>, або <span class="kbd">Enter</span> у полі адреси. Таблиця почне заповнюватись, а внизу видно прогрес і позначку «Автозбережено».</p></div>
+                <div class="step"><div class="step-n">5</div><p><b>Працюйте з результатом:</b> сортуйте колонки кліком по заголовку, шукайте <span class="kbd">Ctrl</span>+<span class="kbd">F</span>, вивантажуйте <b>CSV / Excel</b>. Також можна відкрити праву панель <b>ШІ Аналітика</b> → «Проаналізувати результати».</p></div>
+
+                <div class="alert alert-success">
+                    <i class="ph-fill ph-check-circle text-xl"></i>
+                    <div>Сканування можна ставити на <b>Паузу</b> і зупиняти (<b>Stop</b>). Вікно навіть можна закрити: у фоновому режимі сканування продовжиться, а при наступному відкритті програма покаже його знову.</div>
                 </div>
 
-                <h2>З чого почати?</h2>
-                <p>Стандартний робочий процес виглядає так:</p>
-                <ol class="list-decimal pl-5 mb-4 text-slate-700">
-                    <li class="mb-2"><strong>Вказуєте URL:</strong> Вводьте посилання на сайт, який хочете просканувати.</li>
-                    <li class="mb-2"><strong>Налаштовуєте Spider:</strong> Якщо вам потрібен не весь сайт, а лише певний розділ (наприклад, товари або блог), налаштуйте регулярні вирази.</li>
-                    <li class="mb-2"><strong>Налаштовуєте XPath:</strong> Якщо вам потрібно збирати кастомні дані (довжину тексту, ціну), додаєте XPath-правила, або використовуєте функцію <b>Автовизначення від ШІ</b>.</li>
-                    <li class="mb-2"><strong>Натискаєте Start:</strong> Програма сканує сайт і збирає дані в таблицю.</li>
-                    <li class="mb-2"><strong>Експорт або Аналіз:</strong> Вивантажуєте результати в Excel або передаєте вбудованому ШІ для автоматичного пошуку технічних проблем.</li>
+                <h2>Якщо щось пішло не так</h2>
+                <ul>
+                    <li><b>Сторінки порожні або в таблиці лише 1–2 рядки:</b> сайт будує вміст JavaScript-ом. Увімкніть «Рендеринг JavaScript» (див. <a href="#scanset" onclick="go('scanset')">Налаштування сканування</a>).</li>
+                    <li><b>Скрізь помилка 403 / 429:</b> сайт блокує робота. Змініть бота, додайте cookie або зменшіть швидкість (див. <a href="#scanset" onclick="go('scanset')">Бот / Cookie</a>).</li>
+                    <li><b>З Include-правилом програма знаходить мало сторінок:</b> див. <a href="#rules" onclick="go('rules')">Транзитні сторінки</a> або скористайтесь режимом Sitemap.</li>
+                </ul>
+            </section>
+
+            <!-- ============ UI ============ -->
+            <section id="ui" class="content-section">
+                <h1>Що де в програмі 🗺️</h1>
+
+                <h2>Верхнє меню</h2>
+                <table>
+                    <tr><th style="width:190px">Кнопка</th><th>Що там</th></tr>
+                    <tr><td><i class="ph ph-question"></i> Довідка</td><td>Цей посібник.</td></tr>
+                    <tr><td><i class="ph ph-gear"></i> Правила Spider</td><td>Які сторінки сканувати (Include) і які пропускати (Exclude), транзитні сторінки, рендеринг JS, параметри Sitemap.</td></tr>
+                    <tr><td><i class="ph ph-gauge"></i> Сканування</td><td>Три вкладки: <b>Ресурси</b> (швидкість, ліміт, рендеринг JS, фоновий режим, проксі), <b>Зображення</b>, <b>Бот / Cookie</b>.</td></tr>
+                    <tr><td><i class="ph ph-files"></i> Типи</td><td>Правила, за якими сторінкам присвоюється тип (Товар, Категорія, Бренд…).</td></tr>
+                    <tr><td><i class="ph ph-translate"></i> Мови</td><td>Правила визначення мови сторінки за URL.</td></tr>
+                    <tr><td><i class="ph ph-code"></i> XPath / SEO</td><td>Власні колонки з даними сторінки, автовизначення XPath через ШІ.</td></tr>
+                    <tr><td><i class="ph ph-plugs-connected"></i> Інтеграції</td><td>ШІ-асистент (Gemini, Claude, ChatGPT, DeepSeek), Семантика (embeddings), Serpstat.</td></tr>
+                    <tr><td><i class="ph ph-gear-six"></i> Шестерня</td><td>Налаштування програми: тема (світла / темна), історія адрес, версія.</td></tr>
+                </table>
+
+                <h2>Рядок керування</h2>
+                <p><b>Режим</b> → <b>поле адреси</b> → <b>Start / Пауза / Stop</b>. Під ним лічильники: <i>Черга</i> (скільки сторінок знайдено), <i>Відскановано</i>, <i>Помилки</i>, <i>Редиректи</i>, <i>NoIndex</i>, <i>Транзитні</i> (див. Правила Spider).</p>
+
+                <h2>Кнопки над таблицею</h2>
+                <table>
+                    <tr><th style="width:190px">Кнопка</th><th>Що робить</th></tr>
+                    <tr><td>Проект</td><td>Відкрити раніше збережений файл проекту.</td></tr>
+                    <tr><td>Зберегти</td><td>Зберегти поточні результати й налаштування у файл проекту.</td></tr>
+                    <tr><td>Семантика</td><td>Пошук дублів за змістом, канібалізації, нерелевантних сторінок; семантичний пошук; карта кластерів.</td></tr>
+                    <tr><td>Історія</td><td>Усі автоматично збережені сканування: продовжити перерване, відкрити, видалити.</td></tr>
+                    <tr><td>CSV / Excel</td><td>Експорт усіх сторінок сканування.</td></tr>
+                </table>
+
+                <h2>Таблиця</h2>
+                <ul>
+                    <li><b>Сортування:</b> клік по заголовку колонки (зростання → спадання → без сортування).</li>
+                    <li><b>Пошук по таблиці:</b> <span class="kbd">Ctrl</span>+<span class="kbd">F</span>, <span class="kbd">Esc</span> закриває пошук.</li>
+                    <li><b>Копіювання:</b> виділіть клітинки мишкою і натисніть <span class="kbd">Ctrl</span>+<span class="kbd">C</span>. Дані вставляються в Excel / Google Sheets як таблиця.</li>
+                    <li>Якщо навести мишку на обрізаний текст, видно повне значення.</li>
+                </ul>
+
+                <h2>Права панель «ШІ Аналітика»</h2>
+                <p>За замовчуванням згорнута у вузьку смужку справа, клік її розгортає. Після сканування натисніть «Проаналізувати результати»: ШІ напише звіт про проблеми сайту, і далі можна ставити запитання в чаті. Див. <a href="#ai" onclick="go('ai')">ШІ-асистент</a>.</p>
+
+                <h2>Рядок статусу (внизу)</h2>
+                <p>Тут видно, що відбувається зараз: «Сканування…», «Автозбережено 22:31:07», «У фоні», «JS-рендеринг увімкнено», а також повідомлення (наприклад, чому сканування зупинилось).</p>
+            </section>
+
+            <!-- ============ MODES ============ -->
+            <section id="modes" class="content-section">
+                <h1>Режими сканування 🧭</h1>
+                <table>
+                    <tr><th style="width:170px">Режим</th><th>Коли використовувати</th></tr>
+                    <tr><td><b>Spider</b></td><td>Вказуєте одну стартову адресу, і програма сама йде за посиланнями в межах цього домену. Підходить для повного аудиту або аудиту розділу (з правилами Include).</td></tr>
+                    <tr><td><b>Список</b></td><td>Вставляєте готовий список URL, по одному в рядку. Програма перевірить тільки їх і нікуди не піде. Підходить, щоб перевірити вивантаження з Search Console, список редиректів тощо.</td></tr>
+                    <tr><td><b>Sitemap (XML)</b></td><td>Вказуєте адресу sitemap (<code>https://site.com/sitemap.xml</code>) або просто сайт, і тоді sitemap береться з <code>robots.txt</code>. Програма читає всі вкладені sitemap (sitemap index, <code>.xml.gz</code>, текстові) і сканує знайдені сторінки. Можна вказати кілька адрес через пробіл.</td></tr>
+                </table>
+
+                <h2>Опції режиму Sitemap</h2>
+                <ul>
+                    <li><b>Лише список URL</b>, галочка біля поля: сторінки не завантажуються, ви просто отримуєте список адрес із sitemap (з датою lastmod). Найшвидший спосіб отримати, наприклад, усі <code>/tovar/</code> сайту.</li>
+                    <li><b>Також переходити за посиланнями</b> (Правила Spider): після sitemap програма шукає сторінки, яких у sitemap немає.</li>
+                    <li>Правила Include / Exclude застосовуються і до адрес із sitemap.</li>
+                </ul>
+
+                <h2>Підказки в полі адреси</h2>
+                <p>Програма пам'ятає адреси, які ви сканували (окремо для Spider і Sitemap). Почніть вводити будь-яку частину адреси, наприклад «sha», і виберіть підказку. Хрестик біля підказки прибирає її з історії. Очистити всю історію можна в шестерні → «Історія адрес».</p>
+            </section>
+
+            <!-- ============ RULES ============ -->
+            <section id="rules" class="content-section">
+                <h1>Правила Spider (Include / Exclude) 🕸️</h1>
+                <p>Правила кажуть програмі, які сторінки вам потрібні.</p>
+                <ul>
+                    <li><b>Include</b>: у звіт потрапляють <b>лише</b> сторінки, адреса яких підходить хоча б під одне правило. Якщо Include-правил немає, у звіт іде все.</li>
+                    <li><b>Exclude</b>: такі адреси не скануються взагалі. Exclude важливіший за Include.</li>
+                </ul>
+
+                <h2>Як записувати правило</h2>
+                <table>
+                    <tr><th style="width:240px">Запис</th><th>Як розуміє програма</th></tr>
+                    <tr><td><code>/tovar/</code></td><td>Адреса містить цей фрагмент.</td></tr>
+                    <tr><td><code>/tovar/, /product/</code></td><td><b>Через кому</b> — список фрагментів: підходить, якщо адреса містить будь-який із них.</td></tr>
+                    <tr><td><code>/women/.*/kedy</code></td><td><b>Без коми</b> правило читається як <b>регулярний вираз</b>: тут «/women/, потім будь-що, потім /kedy».</td></tr>
+                    <tr><td><code>\.(pdf|jpg|png)$</code></td><td>Адреси, що закінчуються на .pdf, .jpg або .png. Корисно для Exclude.</td></tr>
+                    <tr><td><code>^https://site.com/blog/</code></td><td>Лише адреси, що починаються саме так.</td></tr>
+                    <tr><td><code>\?page=</code></td><td>Пагінація. У регулярному виразі <code>?</code> і <code>.</code> мають особливе значення, тому перед ними ставлять <code>\</code>.</td></tr>
+                </table>
+
+                <h2>Транзитні сторінки — щоб знайти все потрібне</h2>
+                <p>Приклад: вам потрібні лише товари <code>/tovar/</code>, а ви стартуєте з головної. На головній товарів може не бути: вони на сторінках категорій. Тому програма проходить і через інші сторінки (головна, категорії, бренди), щоб знайти посилання на потрібні. Такі сторінки називаються <b>транзитними</b>:</p>
+                <ul>
+                    <li>вони <b>не потрапляють у звіт</b>, їхня кількість видна в лічильнику «Транзитні»;</li>
+                    <li>завантажуються «легко», тобто з них беруться лише посилання;</li>
+                    <li>першими перевіряються ті, що знайдені на сторінках з багатьма потрібними посиланнями (лістинги).</li>
+                </ul>
+                <p><b>Бюджет</b> (за замовчуванням 50) — скільки транзитних сторінок поспіль можна перевірити, не знайшовши нової потрібної. Кожна знайдена сторінка знову поповнює бюджет. Якщо за весь бюджет нічого нового не знайшлося, сканування зупиняється, і в рядку статусу видно чому. Якщо сайт великий, а сканування зупиняється зарано, збільште бюджет до 200–500. Значення 0 означає не виходити за межі Include.</p>
+
+                <div class="alert alert-info">
+                    <i class="ph-fill ph-lightbulb text-xl"></i>
+                    <div>Щоб отримати <b>повний список</b> сторінок розділу, найшвидше і найнадійніше скористатись режимом <b>Sitemap</b> з галочкою «Лише список URL» і правилом Include.</div>
+                </div>
+            </section>
+
+            <!-- ============ SCAN SETTINGS ============ -->
+            <section id="scanset" class="content-section">
+                <h1>Налаштування сканування ⚙️</h1>
+                <p>Кнопка <b>Сканування</b> у верхньому меню, три вкладки.</p>
+
+                <h2>Ресурси</h2>
+                <ul>
+                    <li><b>Швидкість</b> — скільки сторінок завантажується одночасно. Більше означає швидше, але зростає ризик блокування (403 / 429). Почніть з 5.</li>
+                    <li><b>Ліміт (Макс. URL)</b> — скільки сторінок максимум потрапить у звіт.</li>
+                    <li><b>Рендеринг JavaScript</b> — сторінки відкриваються в прихованому браузері (Microsoft Edge або Chrome, які вже є на комп'ютері), і програма бачить те саме, що й відвідувач. Потрібно для сайтів, де без JS сторінка порожня. Це у кілька разів повільніше. Тут же налаштовуються кількість вкладок, додаткове очікування після завантаження (якщо вміст не встигає з'явитися, збільште його) і таймаут. Увімкнути можна також у «Правила Spider».</li>
+                    <li><b>Фоновий режим</b> — див. <a href="#bg" onclick="go('bg')">окремий розділ</a>.</li>
+                    <li><b>Проксі</b> — якщо треба сканувати через проксі: <code>http://user:pass@ip:port</code>.</li>
+                </ul>
+
+                <h2>Зображення</h2>
+                <p>Галочка «Парсити зображення» додає колонки: скільки зображень на сторінці, без ALT, битих і зовнішніх. Наведіть мишку на число, щоб побачити адреси. Можна виключити формати (<code>.svg, .gif</code>) і вказати свої CDN-домени, щоб вони не рахувались зовнішніми.</p>
+
+                <h2>Бот / Cookie</h2>
+                <p>Від імені кого програма заходить на сайт (User-Agent):</p>
+                <ul>
+                    <li><b>Google Bot (Desktop / Mobile)</b> — більшість сайтів пропускають Google без перешкод. Добрий вибір за замовчуванням.</li>
+                    <li><b>Bing Bot</b>, <b>Chrome Desktop</b> (як звичайний браузер) або <b>Custom</b> (свій рядок).</li>
+                </ul>
+                <p><b>Cookie</b> потрібні, якщо сайт показує вміст лише «своїм» або стоїть захист на кшталт Cloudflare:</p>
+                <ol>
+                    <li>Відкрийте сайт у Chrome і пройдіть перевірку.</li>
+                    <li><span class="kbd">F12</span> → вкладка <b>Application</b> → <b>Cookies</b> → ваш сайт.</li>
+                    <li>Скопіюйте назву і значення потрібної cookie (для Cloudflare це <code>cf_clearance</code>).</li>
+                    <li>Додайте пару в <b>Сканування → Бот / Cookie → + Додати Cookie</b>.</li>
                 </ol>
             </section>
 
-            <!-- Bot & Cookies Section -->
-            <section id="bot" class="content-section">
-                <h1>Вибір Бота та Cookie 🤖</h1>
-                <p>Сучасні сайти мають потужний захист від парсерів та Ddos-атак (наприклад, Cloudflare). Якщо програма не може просканувати сайт (видає помилки 403, або збирає порожні сторінки), вам треба правильно налаштувати бота.</p>
-                
-                <h2>Типи ботів (User-Agent)</h2>
+            <!-- ============ BACKGROUND ============ -->
+            <section id="bg" class="content-section">
+                <h1>Фоновий режим і автозбереження 🌙</h1>
+
+                <h2>Фоновий режим</h2>
+                <p>Увімкнений за замовчуванням (<b>Сканування → Ресурси → Фоновий режим</b>). Сканування йде в окремому процесі, тому:</p>
                 <ul>
-                    <li><strong>Googlebot Desktop/Mobile:</strong> Найкращий вибір для парсингу інтернет-магазинів. Більшість сайтів пропускають Google-бота без перешкод, щоб він міг індексувати їх сторінки.</li>
-                    <li><strong>Chrome (Десктоп):</strong> Програма представлятиметься як звичайний браузер. Добре працює на простих сайтах.</li>
+                    <li>воно не гальмує вашу роботу: пріоритет <b>Низький</b> (рекомендовано), <b>Тихий режим</b> (ще менше навантаження, але повільніше) або <b>Звичайний</b> (найшвидше);</li>
+                    <li><b>вікно можна закрити</b>, а сканування продовжиться. Біля годинника Windows буде іконка SEO ZOND: наведіть, щоб побачити прогрес, і клацніть правою кнопкою, щоб поставити на паузу, зупинити чи відкрити вікно;</li>
+                    <li>якщо знову відкрити SEO ZOND, програма сама підхопить сканування, що йде;</li>
+                    <li>поки йде сканування, комп'ютер не засинає;</li>
+                    <li>у рядку статусу видно позначку «У фоні».</li>
                 </ul>
 
-                <h2>Як працювати з Cookies?</h2>
-                <p>Якщо сайт все одно блокує сканування, найефективніший метод — передати кукі з вашого браузера.</p>
+                <h2>Автозбереження</h2>
+                <p>Кожне сканування автоматично записується на диск раз на кілька секунд, лише нові дані, тож диск не перевантажується. Якщо вимкнулось світло або закрилась програма:</p>
+                <ul>
+                    <li>при наступному запуску з'явиться жовтий банер «Сканування … було перерване» з кнопкою <b>Продовжити</b>. Сканування піде з того самого місця;</li>
+                    <li>якщо стоїть галочка «Після збою світла чи перезавантаження продовжувати сканування» (Сканування → Ресурси, увімкнена за замовчуванням), то після вмикання комп'ютера сканування продовжиться саме, без кнопок.</li>
+                </ul>
+
+                <h2>Історія сканувань</h2>
+                <p>Кнопка <b>Історія</b> над таблицею показує список збережених сканувань: <b>Продовжити</b> (якщо в черзі ще є сторінки), <b>Відкрити</b> (лише подивитись результати) або видалити. Зберігаються останні 15 завершених сканувань. Файли лежать у <code>%LOCALAPPDATA%\SEO ZOND\crawls</code>, окремо від програми, тож оновлення їх не чіпають.</p>
+
                 <div class="alert alert-info">
-                    <i class="ph-fill ph-cookie text-xl"></i>
-                    <div>
-                        <strong>Як обійти Cloudflare:</strong><br>
-                        1. Відкрийте сайт у своєму браузері Chrome і пройдіть перевірку на людяність (капчу).<br>
-                        2. Натисніть F12 (Інструменти розробника) -> вкладка Application -> Cookies.<br>
-                        3. Знайдіть куку з назвою <code>cf_clearance</code> та скопіюйте її значення.<br>
-                        4. Вставте цю пару в налаштування Бот/Cookie у SEO ZOND. Тепер програма скануватиме сайт без перешкод!
-                    </div>
+                    <i class="ph-fill ph-info text-xl"></i>
+                    <div>Щоб вікно не з'їдало пам'ять, у таблиці показується до 50 000 рядків (у рядку статусу буде «у вікні 50 000 з …»). <b>Експорт CSV / Excel завжди містить усі сторінки</b>.</div>
                 </div>
             </section>
 
-            <!-- XPath Section -->
+            <!-- ============ TYPES & LANGS ============ -->
+            <section id="typelang" class="content-section">
+                <h1>Типи та мови сторінок 🏷️</h1>
+                <p>Колонки «Тип» і «Мова» заповнюються за вашими правилами для URL. Потім за ними зручно фільтрувати й сортувати, а семантика порівнює сторінки однієї мови.</p>
+
+                <h2>Типи (меню «Типи»)</h2>
+                <p>Кожне правило складається з назви, умови (<b>Містить</b> / <b>Не містить</b> / <b>RegEx</b>) і значення в URL. Правила перевіряються <b>згори вниз</b>, і спрацьовує перше, що підійшло, тому конкретніші ставте вище.</p>
+                <table>
+                    <tr><th>Назва</th><th>Умова</th><th>Значення</th></tr>
+                    <tr><td>Товар</td><td>Містить</td><td><code>/tovar/</code></td></tr>
+                    <tr><td>Фільтр</td><td>Містить</td><td><code>/if/</code></td></tr>
+                    <tr><td>Категорія</td><td>RegEx</td><td><code>^https://shafa\.ua/(women|men)/[^/]+/?$</code></td></tr>
+                </table>
+
+                <h2>Мови (меню «Мови»)</h2>
+                <p>Назва мови (<code>uk</code>, <code>ru</code>, <code>en</code>), умова «Містить / Не містить» і фрагмент URL. Наприклад: <code>uk</code> — містить <code>/uk/</code>. Сторінки без збігу отримують мову за замовчуванням.</p>
+            </section>
+
+            <!-- ============ XPATH ============ -->
             <section id="xpath" class="content-section">
-                <h1>Що таке XPath та як ним користуватись 🧬</h1>
-                <p><strong>XPath</strong> (XML Path Language) — це мова запитів до елементів HTML сторінки. На відміну від CSS селекторів, XPath дозволяє не лише знаходити елементи, а й переміщуватися "вгору" по дереву, фільтрувати по тексту та витягувати атрибути (наприклад, посилання).</p>
-                
-                <h2>Базові приклади XPath для SEO:</h2>
-                
-                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір тексту з елемента</div>
-                    <div class="p-4 text-sm text-slate-700">
-                        <code class="block mb-2">//h1[@class='product-title']</code>
-                        Знаходить заголовок <b>H1</b>, який має клас <i>product-title</i>, і витягує його текст.
-                    </div>
-                </div>
+                <h1>XPath: збір своїх даних 🧬</h1>
+                <p><strong>XPath</strong> — спосіб вказати програмі, який саме елемент сторінки взяти: ціну, кількість товарів, хлібні крихти, SEO-текст. Кожне правило в меню <b>XPath / SEO</b> стає окремою колонкою таблиці.</p>
 
-                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір посилань з атрибутів (@href)</div>
-                    <div class="p-4 text-sm text-slate-700">
-                        <code class="block mb-2">//nav[@class='breadcrumbs']//a/@href</code>
-                        Замість тексту витягує <b>URL-посилання</b> з хлібних крихт. <i>Зверніть увагу на <code>/@href</code> в кінці!</i>
-                    </div>
-                </div>
+                <h2>Найпростіший спосіб — автовизначення ШІ</h2>
+                <ol>
+                    <li>Відкрийте <b>XPath / SEO</b>.</li>
+                    <li>Вставте адресу типової сторінки (наприклад, категорії) і натисніть <b>Отримати дані</b>.</li>
+                    <li>ШІ запропонує список правил. Залиште галочки на потрібних і додайте їх.</li>
+                </ol>
+                <p>Потрібен налаштований ШІ-асистент (див. <a href="#ai" onclick="go('ai')">ШІ-асистент</a>).</p>
 
-                <div class="mb-6 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div class="bg-slate-50 border-b border-slate-200 p-3 font-semibold text-sm">Збір всіх елементів масивом</div>
-                    <div class="p-4 text-sm text-slate-700">
-                        <code class="block mb-2">//div[@class='features']//li</code>
-                        Програма автоматично збере <b>ВСІ</b> знайдені пункти списку і об'єднає їх через перенесення рядка.
-                    </div>
-                </div>
-
+                <h2>Приклади правил</h2>
+                <table>
+                    <tr><th style="width:300px">XPath</th><th>Що дає</th></tr>
+                    <tr><td><code>//h1[@class='product-title']</code></td><td>Текст заголовка H1 з класом product-title.</td></tr>
+                    <tr><td><code>//nav[@class='breadcrumbs']//a</code></td><td>Усі пункти хлібних крихт (об'єднуються в одну клітинку).</td></tr>
+                    <tr><td><code>//nav[@class='breadcrumbs']//a/@href</code></td><td>Посилання з крихт. <code>/@href</code> у кінці бере атрибут, а не текст.</td></tr>
+                    <tr><td><code>count(//div[@class='product-card'])</code></td><td>Кількість карток товарів на сторінці.</td></tr>
+                    <tr><td><code>string-length(//div[@class='seo-text'])</code></td><td>Довжина SEO-тексту в символах.</td></tr>
+                    <tr><td><code>//meta[@name='robots']/@content</code></td><td>Значення мета-тегу robots.</td></tr>
+                </table>
                 <div class="alert alert-warning">
                     <i class="ph-fill ph-magic-wand text-xl"></i>
-                    <div>
-                        <strong>Лайфхак з Автовизначенням:</strong> Якщо ви не знаєте XPath сторінки, вставте URL товару в налаштуваннях "XPath / SEO" та натисніть "Автовизначення ШІ". Програма сама розбере код сайту і запропонує вам готові XPath правила для ціни, крихт, тощо.
-                    </div>
+                    <div><strong>Як знайти XPath самому:</strong> у Chrome клацніть правою кнопкою на елементі → «Переглянути код», потім правою кнопкою на рядку коду → Copy → <b>Copy XPath</b>. Скопійований шлях часто занадто «жорсткий», тож краще спиратися на клас: <code>//div[@class='…']</code>.</div>
                 </div>
             </section>
 
-            <!-- Spider Section -->
-            <section id="spider" class="content-section">
-                <h1>Регулярні вирази (Spider Rules) 🕸️</h1>
-                <p>Регулярні вирази (RegEx) використовуються для фільтрації URL-адрес, які краулер повинен відвідувати. Вони потужніші за звичайний текст.</p>
-                
-                <h2>Як це працює у SEO ZOND:</h2>
-                <p>Ви можете написати правило двома способами:</p>
-                <ol class="list-decimal pl-5 mb-4">
-                    <li><strong>Простий текст через кому:</strong> <code>/category/, /products/</code> — якщо URL містить хоч один з цих фрагментів, він підходить.</li>
-                    <li><strong>Справжній RegEx:</strong> Починається зі слешу і закінчується слешем <code>/.*-women-.*/</code>.</li>
-                </ol>
+            <!-- ============ RESULTS ============ -->
+            <section id="results" class="content-section">
+                <h1>Результати, фільтри, експорт 📊</h1>
 
-                <h2>Популярні приклади:</h2>
+                <h2>Основні колонки</h2>
+                <table>
+                    <tr><th style="width:170px">Колонка</th><th>Що означає</th></tr>
+                    <tr><td>Статус</td><td>Код відповіді: 200 — ок, 3xx — редирект, 404 — не знайдено, 5xx — помилка сервера. «-» означає, що сторінку не завантажували (Sitemap → лише список URL).</td></tr>
+                    <tr><td>Редирект</td><td>Куди веде редирект.</td></tr>
+                    <tr><td>Title / Description / H1</td><td>Мета-теги і головний заголовок.</td></tr>
+                    <tr><td>Canonical</td><td>Канонічна адреса, яку вказала сторінка.</td></tr>
+                    <tr><td>Глибина</td><td>Кількість рівнів (папок) в адресі.</td></tr>
+                    <tr><td>Тип / Мова</td><td>За вашими правилами (меню «Типи» та «Мови»).</td></tr>
+                    <tr><td>NoIndex</td><td>«Так», якщо сторінка закрита від індексації.</td></tr>
+                    <tr><td>Lastmod</td><td>Дата з sitemap (режим Sitemap).</td></tr>
+                    <tr><td>Зображення</td><td>Усього / без ALT / биті / зовнішні (якщо увімкнено парсинг зображень).</td></tr>
+                    <tr><td>Ваші XPath</td><td>Кожне правило XPath — окрема колонка.</td></tr>
+                </table>
+
+                <h2>Знайти потрібне</h2>
                 <ul>
-                    <li><code>/catalog/</code> — сканувати лише ті сторінки, які містять слово "catalog" в URL.</li>
-                    <li><code>/\.pdf$|\.jpg$/</code> — регулярний вираз, що знаходить URL, які закінчуються на .pdf або .jpg (ідеально для правил <b>Exclude</b>, щоб не сканувати файли).</li>
-                    <li><code>^https://mysite.com/blog/</code> — сканувати строго розділ блогу і більше нічого.</li>
+                    <li><b>Сортування</b> кліком по заголовку: наприклад, за Статусом, щоб зібрати всі 404 разом.</li>
+                    <li><b>Пошук</b> <span class="kbd">Ctrl</span>+<span class="kbd">F</span> — по тексту й адресах.</li>
+                    <li>Після семантичного аналізу над таблицею з'являються фільтри «Дублі», «Уточнення» тощо.</li>
                 </ul>
 
-                <h2>Транзитні сторінки</h2>
-                <p>Якщо задано Include (наприклад <code>/tovar/</code>), у звіт потрапляють лише сторінки за цим правилом. Але щоб їх знайти, краулер може пройти і через інші сторінки — головну, категорії, бренди. Це «транзитні» сторінки: вони завантажуються лише для збору посилань і <b>не показуються у звіті</b>.</p>
-                <p><b>Бюджет транзитних сторінок</b> (за замовчуванням 50) — скільки таких сторінок підряд можна перевірити, не знайшовши нового потрібного URL. Щойно знайдено нову сторінку за правилом Include — бюджет поповнюється. Якщо ж за весь бюджет нічого нового не знайдено, краул зупиняється. 0 — не виходити за межі правил Include.</p>
-
-                <h2>Рендеринг JavaScript</h2>
-                <p>Деякі сайти віддають порожній HTML, а весь контент і посилання будує JavaScript у браузері. Увімкніть <b>Рендеринг JavaScript</b> у «Правила Spider» або «Ресурси»: сторінки відкриватимуться у прихованому Microsoft Edge або Google Chrome, і краулер бачитиме те саме, що й користувач. Це в кілька разів повільніше. Кількість вкладок, очікування і таймаут налаштовуються в розділі «Ресурси».</p>
-
-                <h2>Режим Sitemap</h2>
-                <p>У списку «Режим» виберіть <b>Sitemap (XML)</b> і вкажіть адресу sitemap (<code>https://site.com/sitemap.xml</code>) або просто адресу сайту — тоді sitemap береться з <code>robots.txt</code>. Підтримуються sitemap index (вкладені sitemap), <code>.xml.gz</code> і текстові sitemap. Правила Include / Exclude застосовуються до URL із sitemap.</p>
+                <h2>Експорт і збереження</h2>
                 <ul>
-                    <li><b>Лише список URL</b> — сторінки не завантажуються, ви просто отримуєте список URL (з датою lastmod). Найшвидший спосіб отримати, наприклад, усі <code>/tovar/</code>.</li>
-                    <li><b>Також переходити за посиланнями</b> — після sitemap краулер іде за посиланнями зі сторінок, щоб знайти URL, яких у sitemap немає.</li>
+                    <li><b>CSV / Excel</b> вивантажує всі сторінки сканування (навіть якщо у вікні показано лише частину). CSV відкривається в Excel з правильною кирилицею.</li>
+                    <li><b>Зберегти / Проект</b> — зберегти результати з налаштуваннями у файл і відкрити його пізніше або передати колезі.</li>
+                    <li>Усі сканування також автоматично лежать в <b>Історії</b>.</li>
                 </ul>
             </section>
 
-            <!-- Gemini Section -->
-            <section id="gemini" class="content-section">
-                <h1>Налаштування Gemini ШІ ✨</h1>
-                <p>SEO ZOND має вбудовану глибоку інтеграцію з ШІ від Google — Gemini. Він використовується для двох основних задач:</p>
-                <ol class="list-decimal pl-5 mb-4">
-                    <li><strong>Автоматичне написання XPath:</strong> ШІ аналізує HTML код і знаходить всі важливі елементи.</li>
-                    <li><strong>SEO Аналітика:</strong> Після сканування сайту, ви можете передати всю таблицю ШІ і попросити його знайти технічні помилки або дати поради.</li>
+            <!-- ============ AI ============ -->
+            <section id="ai" class="content-section">
+                <h1>ШІ-асистент ✨</h1>
+                <p>SEO ZOND працює з чотирма ШІ-сервісами: <b>Gemini</b> (Google), <b>Claude</b> (Anthropic), <b>ChatGPT</b> (OpenAI) та <b>DeepSeek</b>. ШІ використовується для:</p>
+                <ul>
+                    <li><b>аналізу результатів</b> — звіт про проблеми сайту і чат з запитаннями (права панель «ШІ Аналітика»);</li>
+                    <li><b>автовизначення XPath</b> (меню XPath / SEO);</li>
+                    <li><b>перевірки наміру</b> сумнівних пар у Семантиці.</li>
+                </ul>
+
+                <h2>Як налаштувати</h2>
+                <ol>
+                    <li>Відкрийте <b>Інтеграції</b> → блок <b>ШІ-асистент</b>.</li>
+                    <li>Вставте ключ у картку потрібного сервісу. Ключі можна зберегти для всіх.</li>
+                    <li><b>Клацніть по картці</b>, щоб зробити її <b>активною</b>. Працює лише активний сервіс, його назва видна в шапці панелі «ШІ Аналітика».</li>
+                    <li>Поле «модель» можна не заповнювати, тоді береться модель за замовчуванням.</li>
                 </ol>
-                
-                <h2>Як отримати безкоштовний API ключ?</h2>
-                <ol class="list-decimal pl-5 mb-4">
-                    <li>Перейдіть на сайт <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 hover:underline">Google AI Studio</a>.</li>
-                    <li>Натисніть "Create API key".</li>
-                    <li>Скопіюйте створений ключ.</li>
-                    <li>Вставте ключ у SEO ZOND (Налаштування -> API ШІ).</li>
+
+                <h2>Де взяти ключ</h2>
+                <table>
+                    <tr><th style="width:150px">Сервіс</th><th>Де отримати</th></tr>
+                    <tr><td>Gemini</td><td><a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a> → Create API key. Має безкоштовний ліміт, для старту найпростіше.</td></tr>
+                    <tr><td>Claude</td><td><a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a></td></tr>
+                    <tr><td>ChatGPT</td><td><a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a></td></tr>
+                    <tr><td>DeepSeek</td><td><a href="https://platform.deepseek.com/" target="_blank">platform.deepseek.com</a></td></tr>
+                </table>
+                <p>Запити до Claude, ChatGPT і DeepSeek платні за тарифами цих сервісів.</p>
+
+                <h2>Як користуватись аналізом</h2>
+                <ol>
+                    <li>Проскануйте сайт.</li>
+                    <li>Розгорніть праву панель <b>ШІ Аналітика</b> (клік по смужці справа).</li>
+                    <li>Натисніть <b>Проаналізувати результати</b>: ШІ напише звіт.</li>
+                    <li>Ставте уточнювальні запитання в полі внизу панелі, наприклад «Які сторінки виправити першими?».</li>
                 </ol>
-                <div class="alert alert-info">
-                    <i class="ph-fill ph-check-circle text-xl"></i>
-                    <div>Gemini 1.5 Flash зараз має величезний безкоштовний ліміт (15 запитів на хвилину), чого цілком достатньо для повсякденної SEO роботи!</div>
+            </section>
+
+            <!-- ============ SEMANTIC ============ -->
+            <section id="semantic" class="content-section">
+                <h1>Семантика: дублі та канібалізація 🧠</h1>
+                <p>Семантика порівнює <b>зміст</b> сторінок, а не лише текст. Вона знаходить:</p>
+                <ul>
+                    <li><b>дублі</b> — сторінки про одне й те саме, навіть написані різними словами;</li>
+                    <li><b>канібалізацію</b> — ширша й вужча сторінки, які конкурують за ті самі запити;</li>
+                    <li><b>сторінки «не в темі»</b> — ті, що випадають із загальної тематики сайту;</li>
+                    <li>а також дає <b>семантичний пошук</b> і <b>карту кластерів</b> вмісту.</li>
+                </ul>
+
+                <h2>Підготовка (один раз)</h2>
+                <ol>
+                    <li><b>Інтеграції → Семантика (embeddings)</b>: оберіть провайдера.
+                        <ul>
+                            <li><b>Gemini</b> або <b>OpenAI</b> — потрібен ключ у відповідній картці ШІ-асистента;</li>
+                            <li><b>Ollama</b> — безкоштовно на вашому комп'ютері: встановіть з <a href="https://ollama.com" target="_blank">ollama.com</a> і виконайте в командному рядку <code>ollama pull nomic-embed-text</code>.</li>
+                        </ul>
+                    </li>
+                    <li>Переконайтесь, що стоїть галочка <b>«Збирати текст сторінок під час сканування»</b> (стоїть за замовчуванням). Без неї семантиці нема з чим працювати.</li>
+                    <li>Оберіть, що порівнювати: <b>текст сторінки</b> (зміст) або <b>лише title</b> (найкраще для категорій і тегів магазину).</li>
+                </ol>
+
+                <h2>Запуск</h2>
+                <ol>
+                    <li>Проскануйте сайт або відкрийте сканування з Історії.</li>
+                    <li>Натисніть <b>Семантика</b> над таблицею → вкладка <b>Аналіз</b> → <b>Запустити аналіз</b>.</li>
+                    <li>Після аналізу в таблиці з'являться колонки <b>Схожа сторінка, Title схожої, Схожість, Вердикт, Чому, Схожих, Релевантність</b>, а над таблицею — фільтри.</li>
+                </ol>
+
+                <h2>Як читати вердикт</h2>
+                <table>
+                    <tr><th style="width:160px">Вердикт</th><th>Що означає</th><th style="width:230px">Приклад</th></tr>
+                    <tr><td><b style="color:#dc2626">Дубль</b></td><td>Ті самі слова, лише інший порядок, форма, опечатка чи транслітерація. Варто об'єднати сторінки або поставити редирект чи canonical.</td><td>«Симптоми діабету» / «Діабет: симптоми»</td></tr>
+                    <tr><td><b style="color:#ea580c">Ймовірний дубль</b></td><td>Сформульовано інакше, але багато спільного. Перевірте очима або увімкніть перевірку ШІ.</td><td>«Як приготувати борщ» / «Рецепт борщу»</td></tr>
+                    <tr><td><b style="color:#9333ea">Уточнення</b></td><td>Одна сторінка — це інша плюс уточнення. Нормально для структури сайту, але це ризик канібалізації, якщо вони б'ються за ті самі запити.</td><td>«Ремонт iPhone» / «Ремонт iPhone 14»</td></tr>
+                    <tr><td><b style="color:#16a34a">Різні варіанти</b></td><td>Сторінки відрізняються значенням атрибута (числом, статтю, кольором, містом, типом…). <b>Це не дубль</b>, програма відсіяла пару.</td><td>«Жіночі кеди» / «Чоловічі кеди», «iPhone 14» / «iPhone 15»</td></tr>
+                    <tr><td><b style="color:#64748b">Схожа тема</b></td><td>Мало спільних слів, лише тематична близькість.</td><td>—</td></tr>
+                </table>
+                <p>Колонка <b>«Чому»</b> пояснює рішення, наприклад «чоловічі ≠ жіночі (на сайті це значення одного атрибута: 14 контекстів)». Програма сама вчиться на вашому сайті, які слова є варіантами: якщо «жіночі / чоловічі» чергуються в багатьох назвах, це атрибут. Тому підхід однаково працює для магазину, блогу, медицини чи послуг, без жодних словників.</p>
+
+                <h2>Перевірка ШІ (пошуковий намір)</h2>
+                <p>У вікні Семантика → Аналіз є галочка <b>«Перевірити сумнівні пари ШІ»</b>. Активний ШІ-асистент оцінить «Ймовірні дублі» та «Схожі теми»: чи відповідають сторінки на той самий пошуковий запит. Наприклад, «купити ноутбук» і «як вибрати ноутбук» мають різний намір, тож це не дубль. Можна обмежити кількість пар. Відповіді запам'ятовуються, тож повторний аналіз безкоштовний.</p>
+
+                <h2>Порівняння двох сторінок</h2>
+                <p>Клік по адресі в колонці «Схожа сторінка» відкриває вікно <b>Порівняння</b>. Поруч стоять обидві сторінки: повні URL, Title, H1, <b>саме той текст, що порівнювався</b>, спільні слова і слова, які є лише в одній. Клік по числу в колонці «Схожих» показує всі схожі сторінки, і кожну з них теж можна відкрити в порівнянні.</p>
+
+                <h2>Фільтри над таблицею</h2>
+                <p><b>Дублі · Уточнення · Різні варіанти (відсіяно) · Схожа тема · Низька релевантність</b>. Низька релевантність — сторінки, найдальші від «середньої» теми сайту: кандидати на видалення, переписування або перенесення.</p>
+
+                <h2>Семантичний пошук і карта</h2>
+                <ul>
+                    <li><b>Семантичний пошук:</b> введіть запит і отримаєте найрелевантніші за змістом сторінки (не за входженням слів). Корисно, щоб розподілити ключові слова між сторінками і підібрати сторінки для перелінковки.</li>
+                    <li><b>Карта кластерів:</b> кожна точка — сторінка, схожі розташовані поруч і мають один колір. Відірвані точки на краях — можливі сторінки «не в темі». Наведіть на точку, щоб побачити адресу.</li>
+                </ul>
+
+                <h2>Налаштування (Інтеграції → Семантика)</h2>
+                <table>
+                    <tr><th style="width:230px">Параметр</th><th>Порада</th></tr>
+                    <tr><td>Поріг схожості (0.5–1)</td><td>З якої схожості пара вважається кандидатом. За замовчуванням 0.95. Якщо знаходиться замало, знизьте до 0.90; якщо забагато шуму, підніміть. У різних моделей шкала різна.</td></tr>
+                    <tr><td>Поріг низької релевантності</td><td>«auto» — сторінки, що відхиляються від середнього більше ніж на 2σ. Можна задати число.</td></tr>
+                    <tr><td>Лише сторінки однієї мови</td><td>Увімкнено: версії /uk/ і /ru/ однієї сторінки не вважаються дублями.</td></tr>
+                    <tr><td>Контекст розділу</td><td>Додає до тексту розділ сайту з URL («розділ | текст»). Може краще розводити однакові назви з різних розділів. Спробуйте, якщо бачите такі пари.</td></tr>
+                </table>
+                <div class="alert alert-warning">
+                    <i class="ph-fill ph-warning text-xl"></i>
+                    <div>На маленьких сайтах (десятки сторінок) програмі мало прикладів, щоб вивчити атрибути, тому більше пар потрапить у «Ймовірний дубль». Для них увімкніть перевірку ШІ.</div>
                 </div>
             </section>
 
-            <!-- Serpstat Section -->
+            <!-- ============ SERPSTAT ============ -->
             <section id="serpstat" class="content-section">
-                <h1>Інтеграція Serpstat 📈</h1>
-                <p>Serpstat — це потужний інструмент для SEO. Програма дозволяє інтегрувати його прямо у вбудованого ШІ Аналітика.</p>
-                
-                <h2>Як це працює:</h2>
-                <p>Якщо ви додасте API ключ Serpstat (Налаштування -> Serpstat), наш ШІ отримає суперздібність — можливість самостійно перевіряти трафік та ключові слова підозрілих сторінок.</p>
-                <p><strong>Приклад:</strong> Ви скануєте сайт, знаходите купу сторінок із 404 помилкою. Ви запитуєте ШІ: "Що мені робити з цими 404?". ШІ <i>самостійно</i> відправляє запит в Serpstat, бачить, що на дві з цих сторінок йде хороший трафік по топовим ключам, і пише вам звіт: "Увага! Сторінка X віддає 404, але вона ранжується по слову 'купити сумку'. Терміново зробіть 301 редирект!".</p>
-
-                <h2>Налаштування:</h2>
-                <ol class="list-decimal pl-5">
-                    <li>Отримайте ключ в особистому кабінеті Serpstat (профіль -> Налаштування API).</li>
-                    <li>Введіть ключ у програму і виберіть базову базу пошуку (наприклад, Google Ukraine).</li>
-                    <li>Обов'язково поставте галочку "Дозволити ШІ використовувати Serpstat".</li>
+                <h1>Serpstat 📈</h1>
+                <p>Якщо додати ключ Serpstat, ШІ-асистент зможе сам перевіряти ключові слова, трафік, конкурентів і беклінки сторінок під час аналізу.</p>
+                <p><strong>Приклад:</strong> ви питаєте ШІ «Що робити з цими 404?». ШІ сам запитує Serpstat, бачить, що одна з цих сторінок ранжується за «купити сумку», і радить терміново поставити 301-редирект.</p>
+                <h2>Налаштування</h2>
+                <ol>
+                    <li>Отримайте ключ в особистому кабінеті Serpstat (профіль → API).</li>
+                    <li>Вставте його в <b>Інтеграції → Serpstat</b> і виберіть регіон пошуку (наприклад, Google Україна).</li>
+                    <li>Поставте галочку <b>«Дозволити ШІ запитувати Serpstat»</b>.</li>
                 </ol>
+            </section>
+
+            <!-- ============ APP ============ -->
+            <section id="app" class="content-section">
+                <h1>Налаштування програми ⚙️</h1>
+                <p>Шестерня справа у верхньому меню.</p>
+                <ul>
+                    <li><b>Тема інтерфейсу:</b> Світла, Темна або «Як у Windows» (підлаштовується під тему системи).</li>
+                    <li><b>Історія адрес:</b> скільки адрес збережено для підказок у полі адреси, кнопка «Очистити історію».</li>
+                    <li><b>Версія програми.</b></li>
+                </ul>
+                <p>Усі налаштування (правила, XPath, ключі, тема) зберігаються автоматично у файлі <code>settings.json</code> поруч із програмою.</p>
+            </section>
+
+            <!-- ============ FAQ ============ -->
+            <section id="faq" class="content-section">
+                <h1>Часті проблеми 🛟</h1>
+
+                <h3>Сторінки порожні, немає Title / H1, сканування зупиняється на 1–2 сторінках</h3>
+                <p>Сайт будує вміст JavaScript-ом. Увімкніть <b>Рендеринг JavaScript</b> (Правила Spider або Сканування → Ресурси). Якщо вміст однаково не з'являється, збільште «Додаткове очікування».</p>
+
+                <h3>Скрізь 403, 429 або капча</h3>
+                <p>Сайт блокує робота. Спробуйте по черзі: зменшити <b>швидкість</b> до 1–3, змінити <b>бота</b> (Google Bot або Chrome), додати <b>cookie</b> з браузера (cf_clearance для Cloudflare), використати <b>проксі</b>.</p>
+
+                <h3>З правилом Include знайдено мало сторінок</h3>
+                <p>Збільште <b>бюджет транзитних сторінок</b> (Правила Spider) до 200–500 або скористайтесь режимом <b>Sitemap</b>. Повідомлення в рядку статусу підкаже, чому сканування зупинилось.</p>
+
+                <h3>Я закрив вікно, а сканування ще йде?</h3>
+                <p>Так, якщо увімкнено фоновий режим. Іконка SEO ZOND біля годинника показує прогрес, а повторне відкриття програми підхопить сканування.</p>
+
+                <h3>Вимкнулось світло посеред сканування</h3>
+                <p>Нічого не втрачено. Після запуску з'явиться банер «Продовжити», або сканування продовжиться саме (якщо увімкнено автопродовження). Усі сканування є в <b>Історії</b>.</p>
+
+                <h3>Семантика пише «немає збереженого тексту сторінок»</h3>
+                <p>Сканування зроблене без збору тексту. Перевірте галочку <b>«Збирати текст сторінок»</b> (Інтеграції → Семантика) і проскануйте сайт ще раз.</p>
+
+                <h3>«Ollama не запущена»</h3>
+                <p>Встановіть Ollama з <a href="https://ollama.com" target="_blank">ollama.com</a>, запустіть її і виконайте <code>ollama pull nomic-embed-text</code>. Або оберіть Gemini чи OpenAI.</p>
+
+                <h3>Семантика показує дублі між /uk/ і /ru/ версіями</h3>
+                <p>Увімкніть <b>«Порівнювати лише сторінки однієї мови»</b> і налаштуйте правила в меню <b>Мови</b>, щоб у сторінок була правильна мова.</p>
+
+                <h3>Таблиця показує не всі сторінки</h3>
+                <p>У вікні показується до 50 000 рядків, щоб не перевантажувати пам'ять. <b>CSV / Excel експортує всі</b>.</p>
+
+                <h3>ШІ пише «невірний або неактивний API ключ»</h3>
+                <p>Перевірте ключ в <b>Інтеграціях</b> і те, що <b>активна</b> саме та картка, ключ якої ви вставили. Для платних сервісів перевірте баланс у їхньому кабінеті.</p>
             </section>
 
         </div>
@@ -236,14 +616,37 @@
 
     <script>
         function showSection(id, element) {
-            // Update sidebar links
             document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
-            
-            // Update content sections
+            const link = element || document.querySelector('.sidebar-link[data-sec="' + id + '"]');
+            if (link) link.classList.add('active');
             document.querySelectorAll('.content-section').forEach(el => el.classList.remove('active'));
-            document.getElementById(id).classList.add('active');
+            const sec = document.getElementById(id);
+            if (sec) sec.classList.add('active');
+            const main = document.getElementById('helpMain');
+            if (main) main.scrollTop = 0;
         }
+        function go(id) { showSection(id); }
+
+        // search in help: show only the topics that contain the words
+        function filterHelp(q) {
+            q = (q || '').trim().toLowerCase();
+            let any = false;
+            document.querySelectorAll('.sidebar-link').forEach(a => {
+                const sec = document.getElementById(a.dataset.sec);
+                const hit = !q || (a.textContent + ' ' + (sec ? sec.textContent : '')).toLowerCase().includes(q);
+                a.style.display = hit ? '' : 'none';
+                if (hit) any = true;
+            });
+            document.querySelectorAll('.nav-group').forEach(g => { g.style.display = q ? 'none' : ''; });
+            document.getElementById('noResults').classList.toggle('hidden', any);
+            if (q) {
+                const first = Array.from(document.querySelectorAll('.sidebar-link')).find(a => a.style.display !== 'none');
+                if (first) showSection(first.dataset.sec, first);
+            }
+        }
+
+        // open a topic from the address (#semantic)
+        if (location.hash && document.getElementById(location.hash.slice(1))) showSection(location.hash.slice(1));
     </script>
 </body>
 </html>

@@ -56,6 +56,11 @@ class Crawler:
         self.render_js = bool(self.settings.get("renderJs", False))
         self.renderer = None
         self.render_status = ""
+        # crash-safe autosave (crawl_store.CrawlStore), set by main.py
+        self.store = None
+        self.collect_text = bool(self.settings.get("semanticCollect", True))
+        self.resume_from_store = False  # True -> continue a saved crawl instead of starting fresh
+        self.user_stopped = False
         self._ua = None
         self._cookies = {}
         self._proxy = None
@@ -110,6 +115,7 @@ class Crawler:
         self.thread.start()
 
     def stop(self):
+        self.user_stopped = True
         self.is_running = False
         self.pause_event.set()  # Unblock if paused to allow exit
 
@@ -189,12 +195,17 @@ class Crawler:
 
     # ------------------------------------------------------------------ queues (call under self.lock)
 
-    def _enqueue_match(self, url):
+    def _save_url(self, url, kind, score=0, extra=None):
+        if self.store:
+            self.store.add_url(url, kind, score, extra)
+
+    def _enqueue_match(self, url, extra=None):
         if url in self.seen or self.matched_count >= self.max_urls:
             return False
         self.seen.add(url)
         self.q_match.append(url)
         self.matched_count += 1
+        self._save_url(url, 1, 0, extra)
         # A new matching page was found -> the search budget is refilled
         self.transit_spent = 0
         return True
@@ -210,6 +221,7 @@ class Crawler:
             self.seen.add(url)
             self.forced.add(url)
             heapq.heappush(self.q_transit, (-10**9, next(self._seq), url))
+            self._save_url(url, 2, 10**9)
 
     def _enqueue_links(self, raw_links, parent_is_match):
         """Classify links found on a page. Matching ones go to the report queue,
@@ -244,6 +256,7 @@ class Crawler:
                 break
             self.seen.add(url)
             heapq.heappush(self.q_transit, (-score, next(self._seq), url))
+            self._save_url(url, 2, score)
 
     def _next_task(self):
         """Returns (url, is_transit) or None if there is nothing (allowed) left to crawl."""
@@ -338,8 +351,18 @@ class Crawler:
     def _run(self):
         try:
             session = self._build_session()
-            if self.mode == "sitemap":
+            if self.resume_from_store and self.store:
+                meta = self._restore()
+                if self.mode == "sitemap" and not meta.get("sitemap_done"):
+                    self._load_sitemaps(session)
+                    self.store.set_meta(sitemap_done=True)
+                if self.mode == "sitemap" and self.sitemap_urls_only:
+                    self._report_sitemap_urls()
+                    return
+            elif self.mode == "sitemap":
                 self._load_sitemaps(session)
+                if self.store:
+                    self.store.set_meta(sitemap_done=True)
                 if not self.is_running:
                     return
                 if self.sitemap_urls_only:
@@ -362,6 +385,7 @@ class Crawler:
                         self.seen.add(u)
                         self.q_match.append(u)
                         self.matched_count += 1
+                        self._save_url(u, 1)
             if self.render_js:
                 if not self._start_renderer():
                     return
@@ -374,8 +398,19 @@ class Crawler:
                 self.stats["message"] = getattr(self, "sitemap_summary", "")
         except Exception as e:
             self.stats["message"] = f"Помилка: {e}"
+            self._crashed = True
         finally:
             self.is_running = False
+            if self.store:
+                try:
+                    status = "error" if getattr(self, "_crashed", False) else ("stopped" if self.user_stopped else "finished")
+                    if self.mode != "list":
+                        self.stats["total"] = self.matched_count
+                    self.store.set_meta(status=status, message=self.stats.get("message", ""), stats=dict(self.stats))
+                    self._autosave(force=True)
+                    self.store.close()
+                except Exception:
+                    pass
             if self.renderer:
                 try:
                     self.renderer.stop()
@@ -386,6 +421,68 @@ class Crawler:
             except Exception:
                 pass
             self.on_finish_cb(self.stats)
+
+    def _count_result(self, result):
+        st = result.get("status", 0)
+        self.stats["processed"] += 1
+        if st == "Error" or (isinstance(st, str) and st.startswith("Error")) or (isinstance(st, int) and st >= 400):
+            self.stats["errors"] += 1
+        if result.get("redirect") and result.get("redirect") != "-":
+            self.stats["redirects"] += 1
+        if result.get("noindex") == "Так":
+            self.stats["noindex"] += 1
+        if result.get("seoLength", 0) == 0:
+            self.stats["without_seo"] += 1
+
+    def _autosave(self, force=False):
+        if not self.store:
+            return
+        try:
+            self.store.set_meta(processed=self.stats["processed"], total=self.matched_count,
+                                transit=self.stats["transit"])
+            if force:
+                self.store.flush(force=True)
+            else:
+                before = self.store._last_flush
+                self.store.maybe_flush()
+                if self.store._last_flush == before:
+                    return
+            self.stats["saved_at"] = time.strftime("%H:%M:%S")
+        except Exception as e:
+            self.stats["saved_at"] = ""
+            self.stats["save_error"] = str(e)
+
+    def _restore(self):
+        """Continue a saved crawl: rebuild queues from the store and send saved results to the UI."""
+        store = self.store
+        meta = store.meta()
+        seen, q_match, q_transit, extras = store.load_frontier()
+        with self.lock:
+            self.seen = seen
+            self.q_match = deque(q_match)
+            self.q_transit = []
+            for score, url in q_transit:
+                heapq.heappush(self.q_transit, (-score, next(self._seq), url))
+            counts = store.counts()
+            self.matched_count = counts["matched"]
+            self.stats["transit"] = counts["transit_done"]
+            self.lastmod = {u: e.get("lastmod") for u, e in extras.items() if isinstance(e, dict) and e.get("lastmod")}
+            if self.follow_links:
+                for u in self.start_urls:
+                    self._add_base_domain(u)
+                if self.mode == "sitemap":
+                    for u in list(self.seen)[:5000]:
+                        self._add_base_domain(u)
+        self.stats["phase"] = "restore"
+        self.stats["message"] = "Відновлюю збережене сканування..."
+        self._emit_progress(force=True)
+        for batch in store.iter_results():
+            for r in batch:
+                self._count_result(r)
+            self.on_result_cb(batch)
+        self.stats["total"] = self.matched_count
+        self._emit_progress(force=True)
+        return meta
 
     def _start_renderer(self):
         from renderer import Renderer, RendererError
@@ -417,10 +514,26 @@ class Crawler:
         self.render_status = f"JS-рендеринг: {self.renderer.browser_name}"
         return True
 
+    _META_CHARSET = re.compile(rb'<meta[^>]+charset=["\']?\s*([A-Za-z0-9_\-]+)', re.I)
+
     def _fetch(self, session, url):
         if self.renderer:
             return self.renderer.fetch(url)
-        return session.get(url, timeout=10, allow_redirects=True)
+        response = session.get(url, timeout=10, allow_redirects=True)
+        # requests falls back to ISO-8859-1 when the server does not send a charset;
+        # many sites declare it only in <meta charset> -> Cyrillic became "Ð§ÐµÑ..."
+        ctype = response.headers.get("Content-Type", "").lower()
+        if "charset" not in ctype and ("html" in ctype or not ctype):
+            m = self._META_CHARSET.search(response.content[:8192])
+            if m:
+                response.encoding = m.group(1).decode("ascii", "ignore")
+            else:
+                try:
+                    response.content.decode("utf-8")
+                    response.encoding = "utf-8"
+                except UnicodeDecodeError:
+                    response.encoding = response.apparent_encoding or "utf-8"
+        return response
 
     def _crawl_loop(self, session):
         max_workers = self._workers()
@@ -463,6 +576,8 @@ class Crawler:
                         with self.lock:
                             self._enqueue_links(new_links, parent_is_match=not is_transit)
 
+                    if self.store:
+                        self.store.mark_done(url)
                     if is_transit:
                         self.stats["transit"] += 1
                         continue
@@ -472,17 +587,10 @@ class Crawler:
                     elif self.mode == "sitemap":
                         result["lastmod"] = "-"
 
-                    st = result.get("status", 0)
-                    self.stats["processed"] += 1
-                    if st == "Error" or (isinstance(st, str) and st.startswith("Error")) or (isinstance(st, int) and st >= 400):
-                        self.stats["errors"] += 1
-                    if result.get("redirect") and result.get("redirect") != "-":
-                        self.stats["redirects"] += 1
-                    if result.get("noindex") == "Так":
-                        self.stats["noindex"] += 1
-                    if result.get("seoLength", 0) == 0:
-                        self.stats["without_seo"] += 1
+                    self._count_result(result)
                     self.results_batch.append(result)
+                    if self.store:
+                        self.store.add_result(url, result)
 
                 if self.follow_links and self.include_rules:
                     with self.lock:
@@ -491,6 +599,7 @@ class Crawler:
                         else:
                             self.stats["message"] = self.render_status if self.renderer else ""
                 self._emit_progress()
+                self._autosave()
 
                 if self.stats["processed"] >= self.max_urls:
                     break
@@ -655,8 +764,9 @@ class Crawler:
                                 if self.follow_links and self.transit_budget > 0 and len(self.q_transit) < TRANSIT_QUEUE_LIMIT:
                                     self.seen.add(url)
                                     heapq.heappush(self.q_transit, (-1, next(self._seq), url))
+                                    self._save_url(url, 2, 1)
                                 continue
-                            if self._enqueue_match(url):
+                            if self._enqueue_match(url, extra={"lastmod": lastmod} if lastmod and lastmod != "-" else None):
                                 self.lastmod[url] = lastmod
                 self.stats["message"] = (f"Sitemap: оброблено файлів {files_done} (у черзі {len(pending) + len(futures)}), "
                                          f"URL у sitemap {locs_total}, підходять під правила {self.matched_count}")
@@ -688,6 +798,10 @@ class Crawler:
             self._apply_url_rules(result, url)
             self.results_batch.append(result)
             self.stats["processed"] += 1
+            if self.store:
+                self.store.mark_done(url)
+                self.store.add_result(url, result)
+                self.store.maybe_flush()
             if len(self.results_batch) >= 2000:
                 self._emit_progress(force=True)
         self.stats["message"] = msg.split(". Досягнуто")[0] + (f". Досягнуто ліміт {self.max_urls} URL" if total >= self.max_urls else "")
@@ -920,7 +1034,26 @@ class Crawler:
                 result["broken_urls"] = broken_urls
                 result["external_urls"] = external_urls
                         
+            # Page text for semantic similarity (embeddings), stored compressed in the crawl file
+            if self.store and self.collect_text:
+                try:
+                    text = self._main_text(soup)
+                    if text:
+                        self.store.add_content(url, result.get("title", ""), text)
+                except Exception:
+                    pass
+
         except Exception as e:
             result["status"] = f"Error: {str(e)}"
             
         return result, new_links
+
+    @staticmethod
+    def _main_text(soup, limit=6000):
+        """Main content text: without scripts, menus, header, footer and forms."""
+        for t in soup(['script', 'style', 'noscript', 'svg', 'template', 'iframe']):
+            t.decompose()
+        root = soup.find('main') or soup.find('article') or soup.find(attrs={'role': 'main'}) or soup.body or soup
+        for t in root(['nav', 'header', 'footer', 'aside', 'form']):
+            t.decompose()
+        return " ".join(root.get_text(" ", strip=True).split())[:limit]

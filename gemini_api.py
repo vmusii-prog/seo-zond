@@ -1,6 +1,42 @@
 import google.generativeai as genai
 import time
 
+def build_analysis_prompt(data, summary):
+    return f"""
+    Ти виступаєш у ролі досвідченого SEO-спеціаліста. Твоє завдання проаналізувати результати парсингу веб-сайту.
+    
+    Ось зведені дані про проскановані сторінки:
+    Всього сторінок: {len(data)}
+    
+    Важливий контекст щодо структури даних:
+    - Дані отримані з кастомного парсера, а не зі стандартних HTML-тегів.
+    - Колонка 'Мова' (language) — це наша внутрішня класифікація по наявності мовного префіксу в URL (наприклад, /uk/), це НЕ тег hreflang. Не пиши про помилки hreflang на основі цього поля.
+    - Колонка 'Тип' (type) — це розпізнаний тип сторінки за її URL (категорія, товар, бренд, тег), це не HTML-мікророзмітка чи OpenGraph.
+    - Колонка 'NoIndex' (noindex) — чи присутній мета тег robots noindex на сторінці (1 - так, 0 - ні).
+    - 'Редирект' (redirect) — фінальний URL після перенаправлення, якщо статус-код був 3xx.
+    
+    Дані таблиці:
+    {summary}
+    
+    ТВОЯ СУПЕРСИЛА (SERPSTAT TOOLS):
+    У тебе є набір інструментів Serpstat, які ти можеш використовувати для детальнішого аналізу:
+    - get_url_keywords: ключові слова конкретного URL
+    - get_url_competitors: знайти конкурентів для сторінки
+    - get_domain_info: загальна видимість і трафік сайту
+    - get_keyword_info: перевірити частотність і конкуренцію слова
+    - get_domain_missing_keywords: знайти прогалини в семантиці (що є у конкурента, але немає у нас)
+    - get_backlinks_summary: аудит беклінків домену
+    
+    Викликай ці функції ТІЛЬКИ коли тобі справді потрібна додаткова інформація для вирішення якоїсь конкретної проблеми (наприклад, щоб перевірити втрату трафіку або конкурентів). Не викликай їх просто так для кожної сторінки!
+    
+    Проаналізуй дані з таблиці (і дані Serpstat, якщо ти їх отримаєш через функції), знайди критичні помилки (наприклад, масові 403, 404 помилки, редиректи, відсутність H1 або Title) та дай конкретні рекомендації. 
+    Якщо ти використовував дані Serpstat, зроби окремий розділ у звіті і розкажи про них.
+    Не вигадуй проблеми з hreflang або розміткою типів, спирайся лише на наявні дані.
+    ОБОВ'ЯЗКОВО використовуй красиве Markdown форматування (заголовки, списки).
+    Відповідай українською мовою.
+    """
+
+
 class GeminiAnalyzer:
     def __init__(self):
         # User provided key
@@ -123,7 +159,7 @@ class GeminiAnalyzer:
 
     def analyze(self, data, custom_prompt, on_chunk_cb):
         if not self.model:
-            raise Exception("API ключ Gemini не налаштовано. Будь ласка, вставте API Gemini ключ у Налаштуваннях (розділ Налаштування API) для створення аналізу після парсингу.")
+            raise Exception("API ключ Gemini не налаштовано. Будь ласка, вставте API ключ Gemini у розділі «Інтеграції» для створення аналізу після парсингу.")
 
         # If it's a follow-up question and we have an active chat session
         if custom_prompt and hasattr(self, 'chat') and self.chat is not None:
@@ -155,39 +191,7 @@ class GeminiAnalyzer:
         # Prepare data summary to avoid huge tokens if too many URLs
         summary = self._prepare_data_summary(data)
         
-        base_prompt = f"""
-        Ти виступаєш у ролі досвідченого SEO-спеціаліста. Твоє завдання проаналізувати результати парсингу веб-сайту.
-        
-        Ось зведені дані про проскановані сторінки:
-        Всього сторінок: {len(data)}
-        
-        Важливий контекст щодо структури даних:
-        - Дані отримані з кастомного парсера, а не зі стандартних HTML-тегів.
-        - Колонка 'Мова' (language) — це наша внутрішня класифікація по наявності мовного префіксу в URL (наприклад, /uk/), це НЕ тег hreflang. Не пиши про помилки hreflang на основі цього поля.
-        - Колонка 'Тип' (type) — це розпізнаний тип сторінки за її URL (категорія, товар, бренд, тег), це не HTML-мікророзмітка чи OpenGraph.
-        - Колонка 'NoIndex' (noindex) — чи присутній мета тег robots noindex на сторінці (1 - так, 0 - ні).
-        - 'Редирект' (redirect) — фінальний URL після перенаправлення, якщо статус-код був 3xx.
-        
-        Дані таблиці:
-        {summary}
-        
-        ТВОЯ СУПЕРСИЛА (SERPSTAT TOOLS):
-        У тебе є набір інструментів Serpstat, які ти можеш використовувати для детальнішого аналізу:
-        - get_url_keywords: ключові слова конкретного URL
-        - get_url_competitors: знайти конкурентів для сторінки
-        - get_domain_info: загальна видимість і трафік сайту
-        - get_keyword_info: перевірити частотність і конкуренцію слова
-        - get_domain_missing_keywords: знайти прогалини в семантиці (що є у конкурента, але немає у нас)
-        - get_backlinks_summary: аудит беклінків домену
-        
-        Викликай ці функції ТІЛЬКИ коли тобі справді потрібна додаткова інформація для вирішення якоїсь конкретної проблеми (наприклад, щоб перевірити втрату трафіку або конкурентів). Не викликай їх просто так для кожної сторінки!
-        
-        Проаналізуй дані з таблиці (і дані Serpstat, якщо ти їх отримаєш через функції), знайди критичні помилки (наприклад, масові 403, 404 помилки, редиректи, відсутність H1 або Title) та дай конкретні рекомендації. 
-        Якщо ти використовував дані Serpstat, зроби окремий розділ у звіті і розкажи про них.
-        Не вигадуй проблеми з hreflang або розміткою типів, спирайся лише на наявні дані.
-        ОБОВ'ЯЗКОВО використовуй красиве Markdown форматування (заголовки, списки).
-        Відповідай українською мовою.
-        """
+        base_prompt = build_analysis_prompt(data, summary)
         
         try:
             response = self.chat.send_message(base_prompt)
@@ -256,6 +260,9 @@ class GeminiAnalyzer:
             raise Exception(f"Помилка Gemini API: {str(e)}")
 
     def _prepare_data_summary(self, data):
+        return prepare_data_summary(data)
+
+    def _old_prepare_data_summary(self, data):
         # If too many rows, just sample and provide aggregates
         if len(data) > 50:
             status_codes = {}
@@ -267,13 +274,24 @@ class GeminiAnalyzer:
         else:
             return str(data)
 
-def auto_detect_xpaths(url, api_key, settings=None):
+def prepare_data_summary(data):
+    if len(data) > 50:
+        status_codes = {}
+        for row in data:
+            status = row.get("status", "Unknown")
+            status_codes[status] = status_codes.get(status, 0) + 1
+        return f"Великий об'єм даних. Зведено коди відповідей: {status_codes}. Зразки перших 10 сторінок: {str(data[:10])}"
+    return str(data)
+
+
+def auto_detect_xpaths(url, api_key, settings=None, provider="gemini", model=None):
     import requests
     from bs4 import BeautifulSoup
     import json
     
     if not api_key:
-        raise Exception("Не вказано API ключ Gemini у налаштуваннях.")
+        from llm_providers import PROVIDERS
+        raise Exception(f"Не вказано API ключ {PROVIDERS.get(provider, {}).get('label', provider)} у «Інтеграціях».")
         
     if settings is None:
         settings = {}
@@ -338,26 +356,6 @@ def auto_detect_xpaths(url, api_key, settings=None):
         if len(html_str) > 150000:
             html_str = html_str[:100000] + "\n...[CONTENT TRUNCATED]...\n" + html_str[-50000:]
             
-        genai.configure(api_key=api_key)
-        
-        best_model_name = 'gemini-2.5-flash'
-        try:
-            models = [m for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-            for m in models:
-                if 'gemini-2.5-flash' in m.name:
-                    best_model_name = m.name
-                    break
-                elif 'gemini-2.0-flash' in m.name:
-                    best_model_name = m.name
-                elif 'gemini-1.5-pro' in m.name and '2.0' not in best_model_name:
-                    best_model_name = m.name
-            if models and best_model_name == 'gemini-2.5-flash' and not any('2.5' in m.name for m in models):
-                best_model_name = models[0].name
-        except Exception as e:
-            pass
-            
-        model = genai.GenerativeModel(best_model_name)
-        
         prompt = f"""
         Ти експерт з парсингу веб-сторінок. Ось HTML код сторінки категорії інтернет-магазину:
         
@@ -391,16 +389,45 @@ def auto_detect_xpaths(url, api_key, settings=None):
         ]
         Поверни МАКСИМУМ 15 найважливіших селекторів (щоб відповідь не була завеликою).
         """
+
+        if provider and provider != "gemini":
+            from llm_providers import complete
+            text = complete(provider, api_key, model, prompt, max_tokens=4096).strip()
+        else:
+            genai.configure(api_key=api_key)
         
-        response = model.generate_content(
-            prompt, 
-            generation_config=genai.types.GenerationConfig(
-                max_output_tokens=4096,
-                temperature=0.2,
-                response_mime_type="application/json"
+            best_model_name = 'gemini-2.5-flash'
+            try:
+                models = [m for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
+                for m in models:
+                    if 'gemini-2.5-flash' in m.name:
+                        best_model_name = m.name
+                        break
+                    elif 'gemini-2.0-flash' in m.name:
+                        best_model_name = m.name
+                    elif 'gemini-1.5-pro' in m.name and '2.0' not in best_model_name:
+                        best_model_name = m.name
+                if models and best_model_name == 'gemini-2.5-flash' and not any('2.5' in m.name for m in models):
+                    best_model_name = models[0].name
+            except Exception as e:
+                pass
+            
+            model = genai.GenerativeModel(best_model_name)
+        
+        
+            response = model.generate_content(
+                prompt, 
+                generation_config=genai.types.GenerationConfig(
+                    max_output_tokens=4096,
+                    temperature=0.2,
+                    response_mime_type="application/json"
+                )
             )
-        )
-        text = response.text.strip()
+            text = response.text.strip()
+
+        # some models wrap the JSON array in prose - keep only the array
+        if not text.lstrip().startswith(("[", "{", "```")) and "[" in text and "]" in text:
+            text = text[text.index("["):text.rindex("]") + 1]
         if text.startswith("```json"):
             text = text[7:]
         if text.startswith("```"):

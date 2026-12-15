@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.0.3"
+VERSION = "1.0.9"
 SRC = Path(__file__).resolve().parent
 TARGET = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop" / "SEO Zond"
 VENV = SRC / ".venv"
@@ -21,7 +21,7 @@ DIST = SRC / "dist" / "SEO_ZOND"
 
 DEPS = [
     "pywebview", "qtpy", "PySide6", "requests", "beautifulsoup4", "lxml",
-    "openpyxl", "google-generativeai", "pandas", "certifi", "playwright", "pyinstaller",
+    "openpyxl", "google-generativeai", "pandas", "certifi", "playwright", "pystray", "pillow", "numpy", "pyinstaller",
 ]
 
 
@@ -62,7 +62,7 @@ def main():
          "--add-data", f"{SRC / 'ui'};ui", "--collect-data", "certifi",
          "--icon", SRC / "ui" / "icon.ico", "--name", "SEO_ZOND",
          # JS rendering: Playwright + its driver (the browser itself is Edge/Chrome from the PC)
-         "--collect-all", "playwright", "--hidden-import", "renderer", "--paths", SRC,
+         "--collect-all", "playwright", "--hidden-import", "renderer", "--hidden-import", "llm_providers", "--hidden-import", "crawl_store", "--hidden-import", "worker", "--hidden-import", "semantic", "--hidden-import", "semdiff", "--hidden-import", "pystray._win32", "--hidden-import", "PIL.Image", "--paths", SRC,
          "--distpath", SRC / "dist", "--workpath", SRC / "build", "--specpath", SRC / "build",
          SRC / "main.py"])
     exe = DIST / "SEO_ZOND.exe"
@@ -84,6 +84,12 @@ def main():
     if backup and (backup / "settings.json").exists():
         shutil.copy2(backup / "settings.json", TARGET / "settings.json")
         print("settings.json перенесено (правила, XPath, ключі API).")
+
+    # Windows caches file icons; ask Explorer to refresh so the new exe icon shows up right away
+    try:
+        subprocess.run(["ie4uinit.exe", "-show"], timeout=20)
+    except Exception:
+        pass
 
     say(f"Готово! Запускаю SEO ZOND {VERSION}")
     subprocess.Popen([str(TARGET / "SEO_ZOND.exe")], cwd=str(TARGET))

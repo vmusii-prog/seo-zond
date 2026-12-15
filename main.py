@@ -1,3 +1,13 @@
+import sys as _sys
+if __name__ == "__main__" and len(_sys.argv) > 1 and _sys.argv[1] in ("--worker", "--resume-pending"):
+    # Background crawl worker: no window, no Qt - see worker.py
+    import os as _os
+    _base = getattr(_sys, "_MEIPASS", None) or _os.path.dirname(_os.path.abspath(__file__))
+    if _base not in _sys.path:
+        _sys.path.insert(0, _base)
+    from worker import cli_main
+    _sys.exit(cli_main(_sys.argv[1:]))
+
 import time
 t0 = time.time()
 def log_startup(msg):
@@ -52,6 +62,8 @@ class Api:
         self.init_started = False
         self.crawler = None
         self.analyzer = None
+        self.active_crawl_id = None
+        self.worker_crawl_id = None
 
     def open_help(self):
         log_startup("open_help called")
@@ -66,23 +78,329 @@ class Api:
         if self.crawler and self.crawler.is_running:
             return {"status": "already_running"}
         
+        if self._worker_alive():
+            return {"status": "already_running"}
+        self._stop_polling()
+
+        # Background mode (default): the crawl runs in a separate low-priority process,
+        # the window only shows its progress and can be closed at any time.
+        if settings.get("backgroundMode", True):
+            try:
+                from crawl_store import CrawlStore
+                from worker import spawn_worker
+                store = CrawlStore.create(urls, settings.get("crawlMode", "list"), settings)
+                store.set_meta(auto_resume=bool(settings.get("autoResume", True)))
+                crawl_id = store.crawl_id
+                store.close()
+                spawn_worker(crawl_id)
+                self.active_crawl_id = crawl_id
+                self.worker_crawl_id = crawl_id
+                self._start_polling(crawl_id)
+                return {"status": "started", "crawl_id": crawl_id, "background": True}
+            except Exception as e:
+                log_startup(f"Background worker failed, running in-process: {e}")
+
+        self.worker_crawl_id = None
         self.crawler = Crawler(urls, settings, self._on_result, self._on_progress, self._on_finish)
+        # crash-safe autosave: every crawl is written to the crawls folder (crawl_store.crawls_dir)
+        try:
+            from crawl_store import CrawlStore
+            self.crawler.store = CrawlStore.create(urls, settings.get("crawlMode", "list"), settings)
+            self.active_crawl_id = self.crawler.store.crawl_id
+        except Exception as e:
+            log_startup(f"Autosave disabled: {e}")
+            self.active_crawl_id = None
         self.crawler.start()
+        return {"status": "started", "crawl_id": self.active_crawl_id}
+
+    # ---------------------------------------------------------- background worker: window side
+
+    UI_ROW_CAP = 50000  # rows kept in the window; the full list is always in the crawl file / export
+
+    def _worker_alive(self):
+        if not self.worker_crawl_id:
+            return False
+        try:
+            from crawl_store import list_crawls
+            return any(c["id"] == self.worker_crawl_id and c["alive"] for c in list_crawls())
+        except Exception:
+            return False
+
+    def _stop_polling(self):
+        ev = getattr(self, "_poll_stop", None)
+        if ev:
+            ev.set()
+
+    def _start_polling(self, crawl_id):
+        """Read progress and new rows written by the background worker and show them in the window."""
+        import sqlite3
+        from crawl_store import crawls_dir, ALIVE_SEC
+        self._stop_polling()
+        stop_ev = threading.Event()
+        self._poll_stop = stop_ev
+        path = os.path.join(crawls_dir(), crawl_id + ".zond")
+
+        def poll():
+            last_id, sent = 0, 0
+            started = time.time()
+            con = None
+            rows = []
+            while not stop_ev.is_set():
+                try:
+                    if con is None:
+                        con = sqlite3.connect(path, timeout=5)
+                    rows = con.execute("SELECT id, data FROM results WHERE id > ? ORDER BY id LIMIT 5000", (last_id,)).fetchall()
+                    if rows:
+                        last_id = rows[-1][0]
+                        if sent < self.UI_ROW_CAP:
+                            batch = [json.loads(d) for _, d in rows[: self.UI_ROW_CAP - sent]]
+                            sent += len(batch)
+                            self._on_result(batch)
+                    meta = {k: json.loads(v) for k, v in con.execute("SELECT key, value FROM meta").fetchall()}
+                    stats = dict(meta.get("stats") or {})
+                    stats.setdefault("processed", 0)
+                    stats["ui_rows"] = sent
+                    stats["background"] = True
+                    stats["paused"] = bool(meta.get("paused"))
+                    status = meta.get("status", "running")
+                    hb = float(meta.get("heartbeat") or 0)
+                    if stop_ev.is_set():
+                        break
+                    self._on_progress({"processed": stats.get("processed", 0), "total": stats.get("total", 0), "stats": stats})
+                    finished = status in ("finished", "stopped", "error")
+                    dead = (time.time() - hb) > ALIVE_SEC and (time.time() - started) > ALIVE_SEC
+                    if (finished or dead) and not rows:
+                        if dead and not finished:
+                            stats["message"] = "Фоновий процес не відповідає. Сканування збережене - його можна продовжити з «Історії»."
+                        self._on_finish(stats)
+                        if self.worker_crawl_id == crawl_id:
+                            self.worker_crawl_id = None
+                        break
+                except Exception as e:
+                    log_startup(f"poll error: {e}")
+                    con = None
+                    rows = []
+                stop_ev.wait(0.3 if rows else 1.0)
+            try:
+                if con:
+                    con.close()
+            except Exception:
+                pass
+
+        threading.Thread(target=poll, daemon=True).start()
+
+    def attach_crawl(self, crawl_id):
+        """Window opened while a background crawl is running: show it."""
+        self.active_crawl_id = crawl_id
+        self.worker_crawl_id = crawl_id
+        self._start_polling(crawl_id)
+        return {"status": "attached"}
+
+    def open_crawls_folder(self):
+        try:
+            from crawl_store import crawls_dir
+            os.startfile(crawls_dir())  # Windows only
+            return {"status": "success"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    # ---------------------------------------------------------- semantic similarity (embeddings)
+
+    @staticmethod
+    def _semantic_rows(store):
+        rows = []
+        for batch in store.iter_results():
+            for r in batch:
+                rows.append({"url": r.get("url"), "lang": r.get("lang", ""), "title": r.get("title", ""), "h1": r.get("h1", "")})
+        return rows
+
+    def semantic_analyze(self, crawl_id, settings):
+        def js(fn, *args):
+            if self.window:
+                self.window.evaluate_js(f"window.{fn}({', '.join(json.dumps(a) for a in args)})")
+
+        def run():
+            try:
+                from crawl_store import CrawlStore
+                import semantic
+                store = CrawlStore.open(crawl_id)
+                rows = self._semantic_rows(store)
+                last = [0.0]
+
+                def progress(msg, done, total):
+                    if time.time() - last[0] > 0.4 or done == total:
+                        last[0] = time.time()
+                        js("onSemanticProgress", msg, done, total)
+
+                out, summary = semantic.analyze(store, settings, rows, progress, lambda: getattr(self, "_sem_stop", False))
+                store.put_semantic(out)
+                js("onSemanticDone", out, summary)
+            except Exception as e:
+                js("onSemanticError", str(e))
+
+        self._sem_stop = False
+        threading.Thread(target=run, daemon=True).start()
         return {"status": "started"}
 
+    def semantic_cancel(self):
+        self._sem_stop = True
+        return {"status": "ok"}
+
+    def _semantic_call(self, crawl_id, fn, *args):
+        try:
+            from crawl_store import CrawlStore
+            import semantic
+            store = CrawlStore.open(crawl_id)
+            rows = self._semantic_rows(store)
+            return {"status": "success", "data": getattr(semantic, fn)(store, *args[:1], rows, *args[1:])}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def semantic_similar(self, crawl_id, url, settings):
+        return self._semantic_call(crawl_id, "similar_to", settings, url)
+
+    def semantic_compare(self, crawl_id, url_a, url_b, settings):
+        return self._semantic_call(crawl_id, "compare", settings, url_a, url_b)
+
+    def semantic_search(self, crawl_id, query, settings):
+        return self._semantic_call(crawl_id, "search", settings, query)
+
+    def semantic_clusters(self, crawl_id, settings):
+        return self._semantic_call(crawl_id, "cluster_map", settings)
+
+    # ---------------------------------------------------------- saved crawls (autosave)
+
+    def list_saved_crawls(self):
+        try:
+            from crawl_store import list_crawls, crawls_dir
+            running = self.active_crawl_id if (self.crawler and self.crawler.is_running) else None
+            items = [c for c in list_crawls() if c["id"] != running]
+            return {"status": "success", "crawls": items, "dir": crawls_dir()}
+        except Exception as e:
+            return {"status": "error", "message": str(e), "crawls": []}
+
+    def resume_saved_crawl(self, crawl_id, current_settings=None):
+        """Continue an interrupted crawl from where it stopped."""
+        if (self.crawler and self.crawler.is_running) or self._worker_alive():
+            return {"status": "already_running"}
+        self._stop_polling()
+        try:
+            from crawl_store import CrawlStore
+            store = CrawlStore.open(crawl_id)
+            meta = store.meta()
+            settings = dict(meta.get("settings") or {})
+            if current_settings and current_settings.get("backgroundMode", True):
+                for k in ("speed", "proxyType", "customProxy", "renderConcurrency", "renderWaitMs", "renderTimeoutMs", "backgroundPriority"):
+                    if k in current_settings:
+                        settings[k] = current_settings[k]
+                store.set_meta(settings=settings, status="running", heartbeat=time.time(),
+                               auto_resume=bool(current_settings.get("autoResume", True)))
+                store.close()
+                from worker import spawn_worker
+                spawn_worker(crawl_id, resume=True)
+                self.active_crawl_id = crawl_id
+                self.worker_crawl_id = crawl_id
+                self._start_polling(crawl_id)
+                return {"status": "started", "background": True,
+                        "meta": {k: meta.get(k) for k in ("start_urls", "mode", "label")}}
+            # take resource settings (speed, proxy, cookies...) from the current app settings
+            for k in ("speed", "proxyType", "customProxy", "renderConcurrency", "renderWaitMs", "renderTimeoutMs"):
+                if current_settings and k in current_settings:
+                    settings[k] = current_settings[k]
+            self.crawler = Crawler(meta.get("start_urls") or [], settings, self._on_result, self._on_progress, self._on_finish)
+            self.crawler.store = store
+            self.crawler.resume_from_store = True
+            self.worker_crawl_id = None
+            store.set_meta(status="running")
+            self.active_crawl_id = crawl_id
+            self.crawler.start()
+            return {"status": "started", "meta": {k: meta.get(k) for k in ("start_urls", "mode", "label")},
+                    "settings": settings}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def open_saved_crawl(self, crawl_id):
+        """Only show the saved results (no crawling)."""
+        if self.crawler and self.crawler.is_running:
+            return {"status": "already_running"}
+
+        self._stop_polling()
+        self.active_crawl_id = crawl_id
+        self.worker_crawl_id = None
+
+        def run():
+            try:
+                from crawl_store import CrawlStore
+                store = CrawlStore.open(crawl_id)
+                sem = store.semantic_map()
+                sent = 0
+                stats = {"total": 0, "processed": 0, "errors": 0, "redirects": 0, "noindex": 0,
+                         "without_seo": 0, "transit": 0, "phase": "done", "message": "Відкрито збережене сканування"}
+                for batch in store.iter_results():
+                    for r in batch:
+                        st = r.get("status", 0)
+                        stats["processed"] += 1
+                        if st == "Error" or (isinstance(st, int) and st >= 400):
+                            stats["errors"] += 1
+                        if r.get("redirect") and r.get("redirect") != "-":
+                            stats["redirects"] += 1
+                        if r.get("noindex") == "Так":
+                            stats["noindex"] += 1
+                    if sem:
+                        for r in batch:
+                            if r.get("url") in sem:
+                                r.update(sem[r["url"]])
+                    if sent < self.UI_ROW_CAP:
+                        part = batch[: self.UI_ROW_CAP - sent]
+                        sent += len(part)
+                        self._on_result(part)
+                stats["ui_rows"] = sent
+                stats["total"] = stats["processed"]
+                store.conn.close()
+                self._on_finish(stats)
+            except Exception as e:
+                self._on_finish({"processed": 0, "total": 0, "errors": 0, "redirects": 0, "noindex": 0,
+                                 "without_seo": 0, "transit": 0, "message": f"Не вдалося відкрити: {e}"})
+
+        threading.Thread(target=run, daemon=True).start()
+        return {"status": "started"}
+
+    def delete_saved_crawl(self, crawl_id):
+        if ((self.crawler and self.crawler.is_running) or self._worker_alive()) and crawl_id == getattr(self, "active_crawl_id", None):
+            return {"status": "error", "message": "Це сканування зараз працює"}
+        try:
+            from crawl_store import delete_crawl
+            delete_crawl(crawl_id)
+            return {"status": "success"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def _control(self, cmd):
+        if self.worker_crawl_id:
+            from crawl_store import write_control
+            write_control(self.worker_crawl_id, cmd)
+            return True
+        return False
+
     def stop_scan(self):
+        if self._control("stop"):
+            return {"status": "stopped"}
         if self.crawler:
             self.crawler.stop()
             return {"status": "stopped"}
         return {"status": "not_running"}
         
     def pause_scan(self):
+        if self._control("pause"):
+            return {"status": "paused"}
         if self.crawler:
             self.crawler.pause()
             return {"status": "paused"}
         return {"status": "not_running"}
         
     def resume_scan(self):
+        if self._control("resume"):
+            return {"status": "resumed"}
         if self.crawler:
             self.crawler.resume()
             return {"status": "resumed"}
@@ -101,11 +419,13 @@ class Api:
             self.window.evaluate_js(f"window.onScanFinish({json.dumps(stats)})")
 
     def analyze_with_gemini(self, data, custom_prompt="", settings=None):
+        """AI analytics with the provider chosen in Integrations (Gemini / Claude / OpenAI / DeepSeek)."""
         if settings is None:
             settings = {}
-            
-        api_key = settings.get("geminiApiKey", "")
-        serpstat_key = settings.get("serpstatApiKey", "")
+
+        from llm_providers import provider_settings, PROVIDERS
+        provider, api_key, model = provider_settings(settings)
+        serpstat_key = settings.get("serpstatApiKey", "") if settings.get("serpstatEnabled", True) else ""
         serpstat_region = settings.get("serpstatRegion", "g_ua")
 
         # Run in a separate thread so it doesn't block UI
@@ -113,32 +433,49 @@ class Api:
             def on_chunk(chunk):
                 if self.window:
                     self.window.evaluate_js(f"window.onGeminiChunk({json.dumps(chunk)})")
-            
-            try:
-                on_chunk({"type": "status", "message": "Аналіз даних ШІ..."})
 
-                # 2. Run Gemini analysis
-                if self.analyzer is None:
-                    from gemini_api import GeminiAnalyzer
-                    self.analyzer = GeminiAnalyzer()
-                    
-                # Update api key if provided
-                if api_key:
-                    self.analyzer.set_api_key(api_key)
-                
-                # Update Serpstat keys for tools if enabled
-                if settings.get("serpstatEnabled", True):
+            try:
+                label = PROVIDERS[provider]["label"]
+                on_chunk({"type": "status", "message": f"Аналіз даних ШІ ({label})..."})
+
+                if provider == "gemini":
+                    if self.analyzer is None:
+                        from gemini_api import GeminiAnalyzer
+                        self.analyzer = GeminiAnalyzer()
+                    if api_key:
+                        self.analyzer.set_api_key(api_key)
                     self.analyzer.set_serpstat_config(serpstat_key, serpstat_region)
+                    response = self.analyzer.analyze(data, custom_prompt, on_chunk)
                 else:
-                    self.analyzer.set_serpstat_config("", serpstat_region)
-                    
-                response = self.analyzer.analyze(data, custom_prompt, on_chunk)
+                    from llm_providers import ChatAnalyzer
+                    from gemini_api import build_analysis_prompt, prepare_data_summary
+                    sig = (provider, api_key, model)
+                    if getattr(self, "_chat_sig", None) != sig or getattr(self, "chat_analyzer", None) is None:
+                        self.chat_analyzer = ChatAnalyzer(provider, api_key, model)
+                        self._chat_sig = sig
+                    ca = self.chat_analyzer
+                    ca.set_serpstat_config(serpstat_key, serpstat_region)
+                    status = lambda m: on_chunk({"type": "status", "message": m})
+                    if custom_prompt and ca.messages:
+                        status("Відправляю запит до ШІ...")
+                        text = ca.send(custom_prompt, status)
+                    else:
+                        ca.reset()
+                        status("Генерую звіт...")
+                        prompt = build_analysis_prompt(data, prepare_data_summary(data))
+                        if not serpstat_key:
+                            prompt += "\n(Інструменти Serpstat зараз недоступні - аналізуй лише дані таблиці.)"
+                        if custom_prompt:
+                            prompt += "\n\nДодаткове запитання користувача: " + custom_prompt
+                        text = ca.send(prompt, status)
+                    response = {"type": "complete", "content": text}
+
                 if self.window:
                     self.window.evaluate_js(f"window.onGeminiComplete({json.dumps(response)})")
             except Exception as e:
                 if self.window:
                     self.window.evaluate_js(f"window.onGeminiError({json.dumps(str(e))})")
-                    
+
         threading.Thread(target=run_analysis, daemon=True).start()
         return {"status": "started"}
 
@@ -154,7 +491,10 @@ class Api:
                         pass
                         
                 from gemini_api import auto_detect_xpaths
-                res = auto_detect_xpaths(url, api_key, settings)
+                from llm_providers import provider_settings
+                provider, p_key, p_model = provider_settings(settings)
+                res = auto_detect_xpaths(url, p_key or (api_key if provider == "gemini" else ""), settings,
+                                         provider=provider, model=p_model)
                 
                 # Robust extraction of the list
                 suggestions = []
@@ -251,7 +591,37 @@ class Api:
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
-    def export_csv(self, data, path=None):
+    def _export_source(self, data, crawl_id=None):
+        """-> (keys, rows iterable, total). With crawl_id the rows come from the crawl file (all of them),
+        not from the window (which keeps at most UI_ROW_CAP rows)."""
+        if crawl_id:
+            try:
+                from crawl_store import CrawlStore
+                store = CrawlStore.open(crawl_id)
+                sem = store.semantic_map() if hasattr(store, "semantic_map") else {}
+                keys, total = {}, 0
+                for batch in store.iter_results():
+                    for r in batch:
+                        total += 1
+                        for k in r.keys():
+                            keys.setdefault(k, None)
+                if sem:
+                    for k in next(iter(sem.values())).keys():
+                        keys.setdefault(k, None)
+
+                def gen():
+                    for batch in store.iter_results():
+                        for r in batch:
+                            if sem and r.get("url") in sem:
+                                r.update(sem[r["url"]])
+                            yield r
+                if total:
+                    return list(keys), gen(), total
+            except Exception as e:
+                log_startup(f"export from crawl file failed, using window data: {e}")
+        return _all_keys(data or []), data or [], len(data or [])
+
+    def export_csv(self, data, path=None, crawl_id=None):
         if not path:
             path = self.window.create_file_dialog(webview.SAVE_DIALOG, directory='', save_filename='export.csv')
             if not path:
@@ -263,16 +633,14 @@ class Api:
             
         def run_export():
             try:
-                if not data:
+                keys, rows, total = self._export_source(data, crawl_id)
+                if not total:
                     if self.window: self.window.evaluate_js(f"window.onExportError('No data to export')")
                     return
-                
-                keys = _all_keys(data)
-                total = len(data)
-                with open(path, 'w', newline='', encoding='utf-8') as output_file:
+                with open(path, 'w', newline='', encoding='utf-8-sig') as output_file:
                     dict_writer = csv.DictWriter(output_file, fieldnames=keys, restval='', extrasaction='ignore')
                     dict_writer.writeheader()
-                    for i, row in enumerate(data):
+                    for i, row in enumerate(rows):
                         dict_writer.writerow(row)
                         if i % 500 == 0 and self.window:
                             self.window.evaluate_js(f"window.onExportProgress({i}, {total})")
@@ -284,7 +652,7 @@ class Api:
         threading.Thread(target=run_export, daemon=True).start()
         return {"status": "started"}
 
-    def export_excel(self, data, path=None):
+    def export_excel(self, data, path=None, crawl_id=None):
         if not path:
             path = self.window.create_file_dialog(webview.SAVE_DIALOG, directory='', save_filename='export.xlsx')
             if not path:
@@ -299,15 +667,15 @@ class Api:
                 import openpyxl
                 wb = openpyxl.Workbook(write_only=True)
                 ws = wb.create_sheet()
-                if not data:
+                keys, rows, total = self._export_source(data, crawl_id)
+                if not total:
                     wb.save(path)
                     if self.window: self.window.evaluate_js(f"window.onExportSuccess('{path.replace(chr(92), '/')}')")
                     return
-                    
-                keys = _all_keys(data)
                 ws.append(keys)
-                total = len(data)
-                for i, row in enumerate(data):
+                for i, row in enumerate(rows):
+                    if i >= 1048575:
+                        break  # Excel sheet row limit
                     ws.append([str(row.get(k, '')) for k in keys])
                     if i % 500 == 0 and self.window:
                         self.window.evaluate_js(f"window.onExportProgress({i}, {total})")
@@ -401,8 +769,21 @@ def _set_windows_app_id():
         log_startup(f"AppUserModelID failed: {e}")
 
 
+def _hold_ui_mutex():
+    """Lets the background worker's tray icon know that the window is already open."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.CreateMutexW(None, False, "SEOZond.UI.Instance")
+    except Exception:
+        return None
+
+
 def start_app():
     log_startup("start_app called")
+    global _UI_MUTEX
+    _UI_MUTEX = _hold_ui_mutex()
     _set_windows_app_id()
     icon_path = _app_icon_path()
     log_startup(f"Icon path: {icon_path}")

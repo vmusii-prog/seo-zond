@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SEO ZOND</title>
+    <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+    <script>
+        // apply the saved theme before anything is drawn (no white flash)
+        (function () {
+            var t = 'light';
+            try { t = localStorage.getItem('zond-theme') || 'light'; } catch (e) {}
+            if (t === 'system') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            if (t === 'dark') document.documentElement.classList.add('dark');
+        })();
+    </script>
     <!-- Tailwind CSS (Local) -->
     <script src="js/tailwind.js"></script>
     <!-- Alpine.js (Local) -->
@@ -51,6 +61,30 @@
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 0px; border: 2px solid var(--bg-body); }
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
         
+
+        @font-face {
+            font-family: 'Space Grotesk';
+            font-style: normal;
+            font-weight: 700;
+            src: url('fonts/SpaceGrotesk-700-latin.woff2') format('woff2');
+        }
+        .zond-wordmark {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.01em;
+            display: inline-flex;
+            gap: 0.27em;
+            color: #0B1026;
+            white-space: nowrap;
+        }
+        .zond-grad {
+            background: linear-gradient(90deg, #5B6CFF, #8B3DFF 55%, #FF3D9A);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
         .brand-text {
             font-family: 'Inter', sans-serif;
             font-size: 1.5rem;
@@ -158,6 +192,95 @@
         
         .stat-box { border-right: 1px solid var(--border-color); padding: 0 15px; }
         .stat-box:last-child { border-right: none; }
+
+        [x-cloak] { display: none !important; }
+
+        /* ================= DARK THEME (html.dark) ================= */
+        html.dark {
+            color-scheme: dark;
+            --bg-body: #0B1026;
+            --bg-panel: #121833;
+            --border-color: #2A3258;
+            --text-main: #E6E8F2;
+            --text-muted: #8A91B2;
+            --accent: #5B6CFF;
+            --accent-hover: #4A59F0;
+            --table-header: #161D3D;
+            --table-border: #232B4D;
+            --d-surface-1: #0F1530;
+            --d-surface-2: #1A2146;
+            --d-surface-3: #252D57;
+        }
+        html.dark body { background-color: var(--bg-body); color: var(--text-main); }
+        html.dark .zond-wordmark { color: #FFFFFF; }
+
+        /* surfaces */
+        html.dark .bg-white { background-color: var(--bg-panel) !important; }
+        html.dark .bg-white\/80 { background-color: rgba(18,24,51,.85) !important; }
+        html.dark .bg-gray-50 { background-color: var(--d-surface-1) !important; }
+        html.dark .bg-gray-100 { background-color: var(--d-surface-2) !important; }
+        html.dark .bg-gray-200 { background-color: var(--d-surface-3) !important; }
+        html.dark .bg-gray-300 { background-color: #343D6B !important; }
+        html.dark .bg-blue-50 { background-color: rgba(91,108,255,.12) !important; }
+        html.dark .bg-amber-100 { background-color: rgba(245,158,11,.18) !important; }
+        html.dark .hover\:bg-gray-50:hover { background-color: var(--d-surface-1) !important; }
+        html.dark .hover\:bg-gray-100:hover { background-color: var(--d-surface-2) !important; }
+        html.dark .hover\:bg-red-50:hover { background-color: rgba(239,68,68,.14) !important; }
+        html.dark .hover\:bg-yellow-50:hover { background-color: rgba(234,179,8,.14) !important; }
+
+        /* borders */
+        html.dark .border-gray-100, html.dark .border-gray-200, html.dark .border-slate-200 { border-color: var(--table-border) !important; }
+        html.dark .border-gray-300 { border-color: var(--border-color) !important; }
+        html.dark .hover\:border-gray-300:hover { border-color: var(--border-color) !important; }
+        html.dark .border-blue-100, html.dark .border-blue-200, html.dark .border-blue-300 { border-color: rgba(91,108,255,.35) !important; }
+        html.dark .border-white { border-color: var(--bg-panel) !important; }
+
+        /* text */
+        html.dark .text-black, html.dark .text-gray-900, html.dark .text-gray-800, html.dark .text-slate-800 { color: #E6E8F2 !important; }
+        html.dark .text-gray-700, html.dark .text-slate-700 { color: #C9CEE4 !important; }
+        html.dark .text-gray-600 { color: #A6ACCA !important; }
+        html.dark .text-gray-500, html.dark .text-slate-500 { color: #8A91B2 !important; }
+        html.dark .text-gray-400, html.dark .text-slate-400, html.dark .text-gray-300 { color: #6B7296 !important; }
+        html.dark .hover\:text-gray-800:hover { color: #FFFFFF !important; }
+        html.dark .text-blue-600, html.dark .text-blue-500, html.dark .hover\:text-blue-600:hover { color: #8C99FF !important; }
+        html.dark .text-blue-800 { color: #B4BCFF !important; }
+        html.dark .text-red-600, html.dark .hover\:text-red-600:hover, html.dark .hover\:text-red-500:hover { color: #FF7A90 !important; }
+        html.dark .text-green-600 { color: #4ADE80 !important; }
+        html.dark .text-purple-600 { color: #C084FC !important; }
+        html.dark .text-orange-600 { color: #FB923C !important; }
+        html.dark .text-amber-800 { color: #FCD34D !important; }
+
+        /* form controls */
+        html.dark input:not([type=checkbox]):not([type=radio]):not([type=range]),
+        html.dark select, html.dark textarea {
+            background-color: var(--d-surface-1);
+            color: var(--text-main);
+            border-color: var(--border-color);
+        }
+        html.dark input::placeholder, html.dark textarea::placeholder { color: #5E6590; }
+        html.dark input:disabled, html.dark select:disabled { opacity: .6; }
+        html.dark option { background: var(--bg-panel); color: var(--text-main); }
+        html.dark input[type=checkbox], html.dark input[type=radio], html.dark input[type=range] { accent-color: #7A4DFF; }
+
+        /* buttons */
+        html.dark .btn-secondary { background-color: var(--d-surface-2); color: var(--text-main); border-color: var(--border-color); }
+        html.dark .btn-secondary:hover { background-color: var(--d-surface-3); }
+        html.dark .btn-primary:active:not(:disabled) { background-color: #3A47D0; }
+
+        /* table */
+        html.dark th:hover { background-color: var(--d-surface-2); }
+        html.dark th .sort-icon { color: #6B7296; }
+        html.dark tr:nth-child(even) { background-color: rgba(255,255,255,.02); }
+        html.dark tr:hover { background-color: rgba(91,108,255,.12); }
+        html.dark .table-container td { border-bottom-color: var(--table-border); }
+
+        /* misc */
+        html.dark .panel { box-shadow: none; }
+        html.dark ::-webkit-scrollbar-thumb { background: #2E3763; border-color: var(--bg-body); }
+        html.dark ::-webkit-scrollbar-thumb:hover { background: #3D4780; }
+        html.dark .markdown-body, html.dark .markdown-body * { color: var(--text-main); }
+        html.dark .markdown-body code { background: var(--d-surface-2); }
+        html.dark .shadow, html.dark .shadow-sm, html.dark .shadow-md, html.dark .shadow-lg, html.dark .shadow-xl, html.dark .shadow-2xl { --tw-shadow-color: rgba(0,0,0,.5); }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col" x-data="appData()" x-init="initApp()">
@@ -169,8 +292,9 @@
          x-transition:leave="transition ease-in duration-500 transform opacity-0">
         <div class="w-96 text-center px-6">
             <!-- Glowing title -->
-            <div class="brand-text text-4xl mb-2 font-black tracking-widest animate-pulse filter drop-shadow-[0_0_8px_rgba(59,130,246,0.3)]">
-                SEO ZOND
+            <div class="flex flex-col items-center gap-3 mb-2">
+                <img src="logo-mark.svg" alt="" class="w-24 h-24 animate-pulse">
+                <span class="zond-wordmark" style="font-size:40px"><span>SEO</span><span class="zond-grad">ZOND</span></span>
             </div>
             <div class="text-[10px] text-slate-500 mb-8 uppercase tracking-widest font-semibold">
                 Налаштування додатка
@@ -203,7 +327,10 @@
     <header class="bg-white border-b border-gray-300 flex flex-col z-20">
         <div class="h-12 flex items-center justify-between px-4">
             <div class="flex items-center gap-3">
-                <div class="brand-text">SEO ZOND</div>
+                <div class="flex items-center gap-2 select-none" title="SEO ZOND">
+                    <img src="logo-mark.svg" alt="" class="w-9 h-9">
+                    <span class="zond-wordmark" style="font-size:22px"><span>SEO</span><span class="zond-grad">ZOND</span></span>
+                </div>
             </div>
             
             <div class="flex items-center gap-1">
@@ -211,15 +338,14 @@
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
                 <button @click="openSettings('spider')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-bug"></i> Правила Spider</button>
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
-                <button @click="openSettings('bot')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-robot"></i> Бот/Cookie</button>
+                <button @click="openSettings('speed')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300" :class="{'bg-gray-100': isScanTab()}"><i class="ph ph-gauge"></i> Сканування</button>
                 <button @click="openSettings('types')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-files"></i> Типи</button>
                 <button @click="openSettings('lang')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-translate"></i> Мови</button>
                 <button @click="openSettings('xpath')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-code"></i> XPath / SEO</button>
-                <button @click="openSettings('images')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-image"></i> Зображення</button>
-                <button @click="openSettings('speed')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-gauge"></i> Ресурси</button>
-                <button @click="openSettings('api')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-sparkle"></i> API ШІ</button>
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
-                <button @click="openSettings('serpstat')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-chart-line-up"></i> Serpstat</button>
+                <button @click="openSettings('integrations')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-plugs-connected"></i> Інтеграції</button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button @click="openSettings('app')" class="w-8 h-8 rounded hover:bg-gray-100 flex items-center justify-center text-gray-600 hover:text-gray-800 border border-transparent hover:border-gray-300" title="Налаштування програми"><i class="ph ph-gear-six text-lg"></i></button>
             </div>
         </div>
         
@@ -236,11 +362,36 @@
 
             <div class="flex-1 flex items-center gap-2">
                 <template x-if="settings.crawlMode === 'spider'">
-                    <input type="text" x-model="startUrl" class="input-box w-full" placeholder="Введіть початковий URL (напр. https://shafa.ua/)" :disabled="status === 'running'" spellcheck="false">
+                    <div class="relative w-full" @click.outside="if (acField === 'startUrl') acOpen = false">
+                        <input type="text" x-model="startUrl" class="input-box w-full" placeholder="Введіть початковий URL (напр. https://shafa.ua/)" :disabled="status === 'running'" spellcheck="false" autocomplete="off"
+                               @focus="acShow('startUrl')" @input="acShow('startUrl')" @keydown="acKey($event, 'startUrl')">
+                        <div x-show="acOpen && acField === 'startUrl' && acItems().length" x-cloak class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-300 rounded shadow-lg z-50 max-h-72 overflow-auto py-1">
+                            <div class="px-3 pt-1 pb-1.5 text-[10px] uppercase tracking-wide text-gray-400">Раніше скановані</div>
+                            <template x-for="(item, i) in acItems()" :key="item">
+                                <div class="flex items-center px-3 py-1.5 text-xs cursor-pointer" :class="i === acIndex ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-gray-100'" @mousedown.prevent="acChoose(item)" @mouseenter="acIndex = i">
+                                    <i class="ph ph-clock-counter-clockwise mr-2 text-gray-400"></i>
+                                    <span class="flex-1 truncate" x-html="acHighlight(item)"></span>
+                                    <button type="button" class="ml-2 text-gray-400 hover:text-red-500" @mousedown.prevent.stop="acRemove(item)" title="Прибрати з історії"><i class="ph ph-x"></i></button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
                 </template>
                 <template x-if="settings.crawlMode === 'sitemap'">
                     <div class="flex-1 flex items-center gap-3">
-                        <input type="text" x-model="sitemapUrl" class="input-box w-full" placeholder="URL sitemap (https://shafa.ua/sitemap.xml) або просто сайт (https://shafa.ua/) — тоді sitemap береться з robots.txt" :disabled="status === 'running'" spellcheck="false" title="Можна вказати кілька sitemap через пробіл">
+                        <div class="relative w-full" @click.outside="if (acField === 'sitemapUrl') acOpen = false">
+                        <input type="text" x-model="sitemapUrl" autocomplete="off" @focus="acShow('sitemapUrl')" @input="acShow('sitemapUrl')" @keydown="acKey($event, 'sitemapUrl')" class="input-box w-full" placeholder="URL sitemap (https://shafa.ua/sitemap.xml) або просто сайт (https://shafa.ua/) — тоді sitemap береться з robots.txt" :disabled="status === 'running'" spellcheck="false" title="Можна вказати кілька sitemap через пробіл">
+                        <div x-show="acOpen && acField === 'sitemapUrl' && acItems().length" x-cloak class="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-300 rounded shadow-lg z-50 max-h-72 overflow-auto py-1">
+                            <div class="px-3 pt-1 pb-1.5 text-[10px] uppercase tracking-wide text-gray-400">Раніше скановані</div>
+                            <template x-for="(item, i) in acItems()" :key="item">
+                                <div class="flex items-center px-3 py-1.5 text-xs cursor-pointer" :class="i === acIndex ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-gray-100'" @mousedown.prevent="acChoose(item)" @mouseenter="acIndex = i">
+                                    <i class="ph ph-clock-counter-clockwise mr-2 text-gray-400"></i>
+                                    <span class="flex-1 truncate" x-html="acHighlight(item)"></span>
+                                    <button type="button" class="ml-2 text-gray-400 hover:text-red-500" @mousedown.prevent.stop="acRemove(item)" title="Прибрати з історії"><i class="ph ph-x"></i></button>
+                                </div>
+                            </template>
+                        </div>
+                        </div>
                         <label class="flex items-center gap-1.5 text-xs text-gray-700 whitespace-nowrap cursor-pointer" title="Не завантажувати сторінки, а лише вивести список URL з sitemap, що підходять під правила Include/Exclude. Дуже швидко.">
                             <input type="checkbox" x-model="settings.sitemapUrlsOnly" @change="persistSettings()" :disabled="status === 'running'"> Лише список URL
                         </label>
@@ -286,6 +437,8 @@
                 <div class="flex-1 flex justify-end gap-2">
                     <button @click="loadProject()" :disabled="status === 'running'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-folder-open"></i> Проект</button>
                     <button @click="saveProject()" :disabled="status === 'running' || results.length === 0" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-floppy-disk"></i> Зберегти</button>
+                    <button @click="openSemantic()" :disabled="!currentCrawlId || status === 'running' || status === 'paused'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1" title="Семантична схожість (embeddings): дублі за змістом, канібалізація, нерелевантний контент, семантичний пошук, карта кластерів"><i class="ph ph-graph"></i> Семантика</button>
+                    <button @click="openCrawlHistory()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1" title="Автоматично збережені сканування: продовжити перерване або відкрити результати"><i class="ph ph-clock-counter-clockwise"></i> Історія</button>
                     <div class="w-px h-4 bg-gray-300 mx-1 self-center"></div>
                     <button @click="exportCSV()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-export"></i> CSV</button>
                     <button @click="exportExcel()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-file-xls"></i> Excel</button>
@@ -316,6 +469,32 @@
                 <button @click="showSearch = false; searchQuery = ''" class="text-gray-500 hover:text-red-500 px-2"><i class="ph ph-x font-bold"></i></button>
             </div>
             
+            <!-- Interrupted crawl banner -->
+            <div x-show="interruptedCrawl && status !== 'running'" x-cloak class="px-4 py-2 bg-amber-100 border-b border-gray-200 flex items-center gap-3 text-xs text-amber-800">
+                <i class="ph-fill ph-warning text-base"></i>
+                <span class="flex-1">
+                    Сканування <b x-text="interruptedCrawl && crawlTitle(interruptedCrawl)"></b> було перерване
+                    <span x-text="interruptedCrawl && fmtTime(interruptedCrawl.updated)"></span>:
+                    збережено <b x-text="interruptedCrawl && interruptedCrawl.results.toLocaleString('uk-UA')"></b> сторінок, у черзі ще
+                    <b x-text="interruptedCrawl && interruptedCrawl.queued.toLocaleString('uk-UA')"></b>.
+                </span>
+                <button @click="resumeCrawl(interruptedCrawl.id)" class="btn-primary px-3 py-1 rounded text-[11px] font-semibold flex items-center gap-1"><i class="ph ph-play"></i> Продовжити</button>
+                <button @click="openCrawl(interruptedCrawl.id)" class="btn-secondary px-3 py-1 rounded text-[11px]">Лише відкрити</button>
+                <button @click="interruptedCrawl = null" class="text-amber-800 hover:text-gray-800 px-1" title="Сховати"><i class="ph ph-x"></i></button>
+            </div>
+
+            <!-- Semantic filters -->
+            <div x-show="hasSemantic" x-cloak class="px-4 py-1.5 border-b border-gray-200 bg-white flex items-center gap-2 text-[11px]">
+                <i class="ph ph-graph text-gray-400"></i>
+                <template x-for="f in [{v:'', l:'Усі'}, {v:'dup', l:'Дублі'}, {v:'narrow', l:'Уточнення'}, {v:'variants', l:'Різні варіанти (відсіяно)'}, {v:'topic', l:'Схожа тема'}, {v:'low', l:'Низька релевантність'}]" :key="f.v">
+                    <button type="button" @click="semFilter = f.v; displayLimit = 5000" class="px-2 py-0.5 rounded border"
+                            :class="semFilter === f.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">
+                        <span x-text="f.l"></span><span x-show="f.v" class="ml-1 text-gray-400" x-text="'(' + semCount(f.v) + ')'"></span>
+                    </button>
+                </template>
+                <span class="text-gray-400 ml-2" x-show="semSummary" x-text="semSummary ? ('поріг схожості ' + semSummary.threshold + ' · релевантність < ' + semSummary.lowThreshold + ' · ' + semSummary.model) : ''"></span>
+            </div>
+
             <!-- Data Table -->
             <div class="flex-1 overflow-auto relative">
                 <table>
@@ -324,6 +503,27 @@
                             <th style="width: 40px; text-align: center;">#</th>
                             <th style="width: 300px;" @click="sortBy('url')" :class="{'active-sort': sortKey === 'url'}">Адреса (URL)<span class="sort-icon" x-text="getSortIcon('url')"></span></th>
                             <th style="width: 80px; text-align: center;" @click="sortBy('status')" :class="{'active-sort': sortKey === 'status'}">Статус<span class="sort-icon" x-text="getSortIcon('status')"></span></th>
+                            <template x-if="hasSemantic">
+                                <th style="width: 340px;" @click="sortBy('semSimilarUrl')" :class="{'active-sort': sortKey === 'semSimilarUrl'}" title="Найближча за змістом сторінка (клік — порівняти)">Схожа сторінка<span class="sort-icon" x-text="getSortIcon('semSimilarUrl')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 220px;" @click="sortBy('semSimilarTitle')" :class="{'active-sort': sortKey === 'semSimilarTitle'}" title="Title схожої сторінки">Title схожої<span class="sort-icon" x-text="getSortIcon('semSimilarTitle')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 100px; text-align: center;" @click="sortBy('semSimilarity')" :class="{'active-sort': sortKey === 'semSimilarity'}" title="Семантична схожість 0–1 з найближчою сторінкою">Схожість<span class="sort-icon" x-text="getSortIcon('semSimilarity')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 130px;" @click="sortBy('semVerdict')" :class="{'active-sort': sortKey === 'semVerdict'}" title="Дубль / Ймовірний дубль / Уточнення / Різні варіанти / Схожа тема">Вердикт<span class="sort-icon" x-text="getSortIcon('semVerdict')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 280px;" title="Чому так вирішено: які слова відрізняються">Чому</th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 85px; text-align: center;" @click="sortBy('semSimilarCount')" :class="{'active-sort': sortKey === 'semSimilarCount'}" title="Скільки сторінок вище порогу схожості (клік по числу — список)">Схожих<span class="sort-icon" x-text="getSortIcon('semSimilarCount')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 125px; text-align: center;" @click="sortBy('semRelevance')" :class="{'active-sort': sortKey === 'semRelevance'}" title="Близькість до загальної теми сайту (центроїда). Низьке значення — сторінка «не в темі»">Релевантність<span class="sort-icon" x-text="getSortIcon('semRelevance')"></span></th>
+                            </template>
                             <th style="width: 250px;" @click="sortBy('redirect')" :class="{'active-sort': sortKey === 'redirect'}">Редирект<span class="sort-icon" x-text="getSortIcon('redirect')"></span></th>
                             <th style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
                             <th style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
@@ -367,6 +567,27 @@
                                 <td style="text-align: center;">
                                     <span :class="item.status == 200 ? 'text-green-600 font-medium' : (item.status === '-' ? 'text-gray-400' : 'text-red-600 font-medium')" x-text="item.status"></span>
                                 </td>
+                                <template x-if="hasSemantic">
+                                    <td :title="item.semSimilarUrl && item.semSimilarUrl !== '-' ? 'Порівняти: ' + item.semSimilarUrl : ''"><a href="#" x-show="item.semSimilarUrl && item.semSimilarUrl !== '-'" class="text-blue-600 hover:underline" @click.prevent="compareUrls(item.url, item.semSimilarUrl)" x-text="item.semSimilarUrl"></a><span x-show="!item.semSimilarUrl || item.semSimilarUrl === '-'" class="text-gray-400">-</span></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td class="text-gray-600" :title="item.semSimilarTitle" x-text="item.semSimilarTitle || ''"></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td style="text-align: center;" class="text-gray-700" x-text="item.semSimilarity !== undefined ? item.semSimilarity.toFixed(3) : ''"></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td :class="verdictClass(item.semVerdict)" x-text="item.semVerdict || ''"></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td class="text-gray-500" :title="item.semReason" x-text="item.semReason || ''"></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td style="text-align: center;"><a href="#" x-show="item.semSimilarCount > 0" class="text-blue-600 hover:underline" @click.prevent="showSimilar(item.url)" x-text="item.semSimilarCount"></a><span x-show="!item.semSimilarCount" class="text-gray-400" x-text="item.semSimilarCount === undefined ? '' : 0"></span></td>
+                                </template>
+                                <template x-if="hasSemantic">
+                                    <td style="text-align: center;" :class="(item.semFlag || '').includes('Низька') ? 'text-orange-600 font-semibold' : ''" x-text="item.semRelevance !== undefined ? item.semRelevance.toFixed(3) : ''"></td>
+                                </template>
                                 <td><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
                                 <td><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
                                 <td><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
@@ -408,8 +629,11 @@
             </div>
             
             <div class="h-6 bg-gray-100 border-t border-gray-300 flex items-center px-4 text-[11px] text-gray-500">
-                <span x-text="status === 'running' ? (stats.phase === 'sitemap' ? 'Статус: Читаю sitemap...' : (stats.phase === 'browser' ? 'Статус: Запускаю браузер...' : 'Статус: Сканування...')) : 'Статус: Готово'"></span>
-                <span x-show="settings.renderJs && !(settings.crawlMode === 'sitemap' && settings.sitemapUrlsOnly)" class="ml-3 px-1.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap cursor-pointer" @click="openSettings('speed')" title="Сторінки відкриваються в браузері. Вимкнути — у «Правила Spider» або «Ресурси»">JS-рендеринг увімкнено</span>
+                <span x-text="status === 'running' ? (stats.phase === 'sitemap' ? 'Статус: Читаю sitemap...' : (stats.phase === 'browser' ? 'Статус: Запускаю браузер...' : (stats.phase === 'restore' ? 'Статус: Відновлюю...' : 'Статус: Сканування...'))) : 'Статус: Готово'"></span>
+                <span x-show="status === 'running' && stats.saved_at" class="ml-3 text-green-600 whitespace-nowrap" :title="'Сканування автоматично зберігається на диск кожні кілька секунд. Якщо програма або комп’ютер вимкнуться — продовжите з «Історії».'"><i class="ph ph-floppy-disk"></i> Автозбережено <span x-text="stats.saved_at"></span></span>
+                <span x-show="(status === 'running' || status === 'paused') && stats.background" class="ml-3 px-1.5 rounded bg-blue-50 text-blue-600 whitespace-nowrap" title="Сканування йде в окремому фоновому процесі з низьким пріоритетом. Вікно можна закрити — сканування продовжиться (іконка біля годинника). Відкрийте SEO ZOND знову, щоб побачити прогрес."><i class="ph ph-moon-stars"></i> У фоні</span>
+                <span x-show="stats.ui_rows && stats.processed > results.length" class="ml-3 text-gray-500 whitespace-nowrap" :title="'Щоб вікно не з’їдало пам’ять, у таблиці показано перші ' + results.length + ' рядків. Експорт CSV/Excel містить усі сторінки.'">у вікні <span x-text="results.length.toLocaleString('uk-UA')"></span> з <span x-text="(stats.processed || 0).toLocaleString('uk-UA')"></span></span>
+                <span x-show="settings.renderJs && !(settings.crawlMode === 'sitemap' && settings.sitemapUrlsOnly)" class="ml-3 px-1.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap cursor-pointer" @click="openSettings('speed')" title="Сторінки відкриваються в браузері. Вимкнути — у «Правила Spider» або «Сканування → Ресурси»">JS-рендеринг увімкнено</span>
                 <span x-show="stats.message" class="ml-3 truncate text-gray-600" x-text="'· ' + stats.message" :title="stats.message"></span>
                 <span x-show="filteredAndSortedResults.length > displayLimit" class="ml-auto whitespace-nowrap pl-3">
                     Показано <span x-text="displayLimit"></span> з <span x-text="filteredAndSortedResults.length"></span> (експорт містить усі)
@@ -438,6 +662,7 @@
                     <h2 class="font-semibold text-gray-700 text-xs flex items-center gap-2 uppercase tracking-wide">
                         <i class="ph-fill ph-sparkle text-amber-500"></i> AI Аналітика
                     </h2>
+                    <span class="text-[10px] text-gray-500 truncate ml-2 cursor-pointer hover:text-blue-600" x-text="activeAiLabel()" @click="openSettings('integrations')" title="Змінити в «Інтеграціях»"></span>
                 </div>
             
             <div class="flex-1 overflow-auto p-4 bg-white" id="gemini-content-area">
@@ -490,6 +715,15 @@
             </div>
             
             <div class="p-5 overflow-auto flex-1 bg-white">
+                <!-- Scan settings: sub-tabs -->
+                <div x-show="isScanTab()" class="flex gap-1 mb-5 border-b border-gray-200 -mt-1">
+                    <template x-for="t in [{id:'speed', l:'Ресурси', i:'ph-gauge'}, {id:'images', l:'Зображення', i:'ph-image'}, {id:'bot', l:'Бот / Cookie', i:'ph-robot'}]" :key="t.id">
+                        <button type="button" @click="activeSettings = t.id" class="px-3 py-2 text-xs font-medium flex items-center gap-1.5 border-b-2 -mb-px"
+                                :class="activeSettings === t.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-800'">
+                            <i class="ph" :class="t.i"></i><span x-text="t.l"></span>
+                        </button>
+                    </template>
+                </div>
                 
                 <!-- Spider Rules -->
                 <div x-show="activeSettings === 'spider'">
@@ -527,7 +761,7 @@
                         <label class="flex items-center gap-2 text-sm font-bold text-gray-800 mb-1 cursor-pointer">
                             <input type="checkbox" x-model="settings.renderJs" @change="persistSettings()"> Рендеринг JavaScript
                         </label>
-                        <p class="text-xs text-gray-500">Для сайтів, де без JS сторінка порожня: сторінки відкриваються у прихованому Edge/Chrome, і парситься HTML після виконання JavaScript. Повільніше. Вкладки, очікування і таймаут — у розділі <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('speed')">«Ресурси»</a>.</p>
+                        <p class="text-xs text-gray-500">Для сайтів, де без JS сторінка порожня: сторінки відкриваються у прихованому Edge/Chrome, і парситься HTML після виконання JavaScript. Повільніше. Вкладки, очікування і таймаут — у розділі <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('speed')">«Сканування → Ресурси»</a>.</p>
                     </div>
 
                     <div class="mt-6 border-t border-gray-200 pt-4">
@@ -742,6 +976,25 @@
                         </div>
                     </div>
 
+                    <div class="border-t border-gray-200 pt-4 mb-6">
+                        <label class="flex items-center gap-2 text-xs font-bold text-gray-700 mb-1 cursor-pointer">
+                            <input type="checkbox" x-model="settings.backgroundMode" @change="persistSettings()"> Фоновий режим
+                        </label>
+                        <p class="text-[11px] text-gray-500 mb-3">Сканування йде в окремому процесі з низьким пріоритетом: ваші програми завжди мають перевагу, вікно можна закрити (іконка біля годинника), комп’ютер не засинає, поки триває сканування.</p>
+                        <div :class="{'opacity-50 pointer-events-none': !settings.backgroundMode}" class="space-y-2 text-xs text-gray-700">
+                            <label class="block">Пріоритет
+                                <select x-model="settings.backgroundPriority" @change="persistSettings()" class="input-box w-full mt-1">
+                                    <option value="below_normal">Низький (рекомендовано)</option>
+                                    <option value="idle">Тихий режим — найнижчий пріоритет і енергоефективний режим (повільніше)</option>
+                                    <option value="normal">Звичайний (найшвидше)</option>
+                                </select>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" x-model="settings.autoResume" @change="persistSettings()"> Після збою світла чи перезавантаження продовжувати сканування автоматично
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="border-t border-gray-200 pt-4">
                         <h3 class="text-xs font-bold text-gray-700 mb-2">Проксі</h3>
                         <select x-model="settings.proxyType" @change="persistSettings()" class="input-box w-full mb-2">
@@ -750,34 +1003,94 @@
                         </select>
                         <input type="text" x-model="settings.customProxy" @input.debounce.500ms="persistSettings()" x-show="settings.proxyType === 'custom'" class="input-box w-full" placeholder="http://user:pass@ip:port">
                     </div>
+
                 </div>
 
-                <!-- API -->
-                <div x-show="activeSettings === 'api'">
-                    <div class="flex items-center gap-2 mb-4">
-                        <input type="checkbox" x-model="settings.geminiEnabled" @change="persistSettings()" id="geminiToggle">
-                        <label for="geminiToggle" class="text-sm font-bold text-gray-800 cursor-pointer">Увімкнути аналіз Gemini</label>
+                <!-- Integrations -->
+                <div x-show="activeSettings === 'integrations'">
+                    <!-- AI -->
+                    <div class="rounded border border-gray-200 p-4 mb-5">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="ph-fill ph-sparkle text-amber-500"></i> ШІ-асистент</h3>
+                            <label class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer"><input type="checkbox" x-model="settings.geminiEnabled" @change="persistSettings()"> Увімкнено</label>
+                        </div>
+                        <p class="text-xs text-gray-500 mb-3">Ключі можна зберегти для всіх сервісів, але працює <b>лише один — активний</b> (позначте його). Він робить ШІ-аналітику результатів та автовизначення XPath. Поле моделі можна не заповнювати.</p>
+                        <div :class="{'opacity-50 pointer-events-none': !settings.geminiEnabled}" class="space-y-2">
+                            <template x-for="p in aiProviders" :key="p.id">
+                                <div class="rounded border p-3 transition-colors cursor-pointer" :class="(settings.aiProvider || 'gemini') === p.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'" @click="if ((settings.aiProvider || 'gemini') !== p.id) { settings.aiProvider = p.id; persistSettings(); }">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <input type="radio" name="aiProvider" :value="p.id" :checked="(settings.aiProvider || 'gemini') === p.id" class="pointer-events-none">
+                                        <span class="text-sm font-semibold text-gray-800 flex-1" x-text="p.label"></span>
+                                        <span x-show="(settings.aiProvider || 'gemini') === p.id" class="text-[10px] font-bold uppercase tracking-wide text-blue-600">Активний</span>
+                                        <span x-show="(settings.aiProvider || 'gemini') !== p.id && settings[p.keyField]" class="text-[10px] text-gray-400">ключ збережено</span>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-2" @click.stop>
+                                        <input type="password" x-model="settings[p.keyField]" @input.debounce.500ms="persistSettings()" class="input-box" :class="p.id === 'gemini' ? 'col-span-3' : 'col-span-2'" :placeholder="'API ключ ' + p.keyHint" spellcheck="false">
+                                        <input type="text" x-show="p.id !== 'gemini'" x-model="settings[p.modelField]" @input.debounce.500ms="persistSettings()" class="input-box" :placeholder="p.modelHint" :title="'Модель (необов’язково). За замовчуванням: ' + p.modelHint" spellcheck="false">
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
                     </div>
-                    <div :class="{'opacity-50 pointer-events-none': !settings.geminiEnabled}">
-                        <h3 class="text-sm font-bold text-gray-800 mb-2">Gemini API Key</h3>
-                        <p class="text-xs text-gray-500 mb-4">Для автоматичного ШІ-аналізу введіть API ключ Google AI Studio. Ключ зазвичай має префікс <code class="bg-gray-100 px-1 rounded border border-gray-300 text-black">AIza...</code></p>
-                        <input type="password" x-model="settings.geminiApiKey" class="input-box w-full" placeholder="AIza...">
-                    </div>
-                </div>
 
-                <!-- Serpstat -->
-                <div x-show="activeSettings === 'serpstat'">
-                    <div class="flex items-center gap-2 mb-4">
-                        <input type="checkbox" x-model="settings.serpstatEnabled" id="serpstatToggle">
-                        <label for="serpstatToggle" class="text-sm font-bold text-gray-800 cursor-pointer">Дозволити Gemini запитувати Serpstat</label>
+                    <!-- Embeddings -->
+                    <div class="rounded border border-gray-200 p-4 mb-5">
+                        <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2 mb-1"><i class="ph ph-graph text-purple-600"></i> Семантика (embeddings)</h3>
+                        <p class="text-xs text-gray-500 mb-3">Для кнопки «Семантика»: дублі за змістом, канібалізація, сторінки «не в темі», семантичний пошук і карта кластерів. Ключі беруться з карток ШІ-асистента вище. Ollama — безкоштовно на вашому комп’ютері.</p>
+                        <label class="flex items-center gap-2 text-xs text-gray-700 mb-3 cursor-pointer">
+                            <input type="checkbox" x-model="settings.semanticCollect" @change="persistSettings()"> Збирати текст сторінок під час сканування (потрібно для семантики; зберігається стиснуто)
+                        </label>
+                        <div class="flex gap-2 mb-3">
+                            <template x-for="e in [{v:'gemini', l:'Gemini'}, {v:'openai', l:'OpenAI'}, {v:'ollama', l:'Ollama (локально)'}]" :key="e.v">
+                                <button type="button" @click="settings.embedProvider = e.v; settings.embedModel = ''; persistSettings()" class="flex-1 px-3 py-1.5 rounded border text-xs"
+                                        :class="(settings.embedProvider || 'gemini') === e.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-700 hover:bg-gray-100'" x-text="e.l"></button>
+                            </template>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 text-xs text-gray-700">
+                            <label>Модель
+                                <input type="text" x-model="settings.embedModel" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" :placeholder="{gemini:'gemini-embedding-001', openai:'text-embedding-3-small', ollama:'nomic-embed-text'}[settings.embedProvider || 'gemini']" spellcheck="false">
+                            </label>
+                            <label x-show="settings.embedProvider === 'ollama'">Адреса Ollama
+                                <input type="text" x-model="settings.ollamaUrl" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" placeholder="http://localhost:11434" spellcheck="false">
+                            </label>
+                            <label>Що порівнювати
+                                <select x-model="settings.embedSource" @change="persistSettings()" class="input-box w-full mt-1">
+                                    <option value="text">Текст сторінки</option>
+                                    <option value="title">Лише title</option>
+                                </select>
+                            </label>
+                            <label>Поріг схожості (0.5–1)
+                                <input type="number" min="0.5" max="1" step="0.01" x-model.number="settings.semThreshold" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1">
+                            </label>
+                            <label>Поріг низької релевантності
+                                <input type="text" x-model="settings.semLowThreshold" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" placeholder="auto">
+                            </label>
+                            <label class="flex items-center gap-2 mt-5 cursor-pointer col-span-2">
+                                <input type="checkbox" x-model="settings.semSameLanguage" @change="persistSettings()"> Порівнювати лише сторінки однієї мови (uk з uk, ru з ru)
+                            </label>
+                            <label class="col-span-2">Контекст для ембедингів
+                                <select x-model="settings.semContext" @change="persistSettings()" class="input-box w-full mt-1">
+                                    <option value="none">Без контексту</option>
+                                    <option value="section">Додавати розділ сайту з URL («розділ | текст»)</option>
+                                </select>
+                            </label>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mt-2">«auto» — сторінки, що відхиляються від середнього більше ніж на 2σ. Ембединги кешуються у файлі сканування: повторний аналіз безкоштовний.</p>
                     </div>
-                    <div :class="{'opacity-50 pointer-events-none': !settings.serpstatEnabled}">
-                        <h3 class="text-sm font-bold text-gray-800 mb-2">Serpstat API Key</h3>
-                        <p class="text-xs text-gray-500 mb-4">Вкажіть токен Serpstat. Gemini зможе самостійно робити запити до Serpstat (отримувати ключі та трафік) для сторінок, які потребують детальнішого аналізу. Ліміти будуть списуватись тільки за ті сторінки, які ШІ вирішить перевірити.</p>
-                        <input type="password" x-model="settings.serpstatApiKey" class="input-box w-full mb-4" placeholder="Ваш токен...">
+
+                    <!-- Serpstat -->
+                    <div class="rounded border border-gray-200 p-4 mb-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="ph ph-chart-line-up text-blue-600"></i> Serpstat</h3>
+                            <label class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer"><input type="checkbox" x-model="settings.serpstatEnabled" @change="persistSettings()"> Дозволити ШІ запитувати Serpstat</label>
+                        </div>
+                        <div :class="{'opacity-50 pointer-events-none': !settings.serpstatEnabled}">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Serpstat API Key</h3>
+                        <p class="text-xs text-gray-500 mb-4">Вкажіть токен Serpstat. ШІ зможе самостійно робити запити до Serpstat (отримувати ключі та трафік) для сторінок, які потребують детальнішого аналізу. Ліміти будуть списуватись тільки за ті сторінки, які ШІ вирішить перевірити.</p>
+                        <input type="password" x-model="settings.serpstatApiKey" @input.debounce.500ms="persistSettings()" class="input-box w-full mb-4" placeholder="Ваш токен...">
                         
-                        <h3 class="text-sm font-bold text-gray-800 mb-2">Регіон пошуку (Google)</h3>
-                        <select x-model="settings.serpstatRegion" class="input-box w-full">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Регіон пошуку (Google)</h3>
+                        <select x-model="settings.serpstatRegion" @change="persistSettings()" class="input-box w-full">
                             <option value="g_ua">Google Ukraine (g_ua)</option>
                             <option value="g_us">Google US (g_us)</option>
                             <option value="g_gb">Google UK (g_gb)</option>
@@ -786,6 +1099,201 @@
                             <option value="g_de">Google Germany (g_de)</option>
                             <option value="g_pl">Google Poland (g_pl)</option>
                         </select>
+                    </div>
+                    </div>
+                    <p class="text-[11px] text-gray-400 italic">Згодом тут з’являться інші інтеграції.</p>
+                </div>
+
+                <!-- Semantic -->
+                <div x-show="activeSettings === 'semantic'">
+                    <div class="flex gap-1 mb-4 border-b border-gray-200 -mt-1">
+                        <template x-for="t in [{id:'analyze', l:'Аналіз', i:'ph-graph'}, {id:'search', l:'Семантичний пошук', i:'ph-magnifying-glass'}, {id:'map', l:'Карта кластерів', i:'ph-circles-three'}]" :key="t.id">
+                            <button type="button" @click="semTab = t.id; if (t.id === 'map') loadClusterMap()" class="px-3 py-2 text-xs font-medium flex items-center gap-1.5 border-b-2 -mb-px"
+                                    :class="semTab === t.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-800'">
+                                <i class="ph" :class="t.i"></i><span x-text="t.l"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <div x-show="semTab === 'analyze'">
+                        <p class="text-xs text-gray-500 mb-2">Три етапи: <b>1)</b> ембединги знаходять схожі за змістом пари; <b>2)</b> аналіз відмінностей розбирає кожну пару — ті самі слова в іншій формі чи порядку (дубль), одна сторінка уточнює іншу (уточнення), чи сторінки різняться значенням атрибута, який сайт сам використовує як варіанти (різні варіанти); <b>3)</b> за бажанням ШІ перевіряє пошуковий намір сумнівних пар.</p>
+                        <div class="rounded border border-gray-200 p-3 text-xs text-gray-700 mb-3 flex items-center gap-2">
+                            <span class="flex-1">Провайдер: <b x-text="{gemini:'Gemini', openai:'OpenAI', ollama:'Ollama'}[settings.embedProvider || 'gemini']"></b>
+                                · поріг <b x-text="settings.semThreshold || 0.95"></b>
+                                · <span x-text="(settings.embedSource || 'text') === 'title' ? 'за title' : 'за текстом сторінки'"></span>
+                                <span x-show="settings.semSameLanguage !== false"> · в межах однієї мови</span>
+                                <span x-show="settings.semContext === 'section'"> · з розділом сайту</span></span>
+                            <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('integrations')">Змінити</a>
+                        </div>
+                        <label class="flex items-start gap-2 text-xs text-gray-700 mb-3 cursor-pointer">
+                            <input type="checkbox" class="mt-0.5" x-model="settings.semJudge" @change="persistSettings()">
+                            <span>Перевірити сумнівні пари ШІ — пошуковий намір (<b x-text="activeAiLabel()"></b>, до
+                                <input type="number" min="10" max="5000" step="10" x-model.number="settings.semJudgeMax" @input.debounce.500ms="persistSettings()" @click.stop class="input-box w-16 inline-block py-0 px-1 text-xs"> пар).
+                                <span class="text-gray-400">Вердикти кешуються у файлі сканування.</span></span>
+                        </label>
+                        <div class="flex items-center gap-3 mb-3">
+                            <button @click="runSemantic()" :disabled="semRunning || !currentCrawlId" class="btn-primary px-4 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5"><i class="ph ph-play"></i> <span x-text="hasSemantic ? 'Перерахувати' : 'Запустити аналіз'"></span></button>
+                            <button x-show="semRunning" @click="window.pywebview.api.semantic_cancel()" class="btn-secondary px-3 py-1.5 rounded text-xs">Зупинити</button>
+                            <span class="text-xs text-gray-500" x-text="semProgress"></span>
+                        </div>
+                        <div x-show="semRunning && semTotal" class="h-1.5 bg-gray-200 rounded overflow-hidden mb-3"><div class="h-full bg-blue-600 transition-all" :style="'width:' + Math.round(100 * semDone / Math.max(1, semTotal)) + '%'"></div></div>
+                        <div x-show="semError" class="text-xs text-red-600 mb-3" x-text="semError"></div>
+                        <div x-show="semSummary && !semRunning" class="grid grid-cols-5 gap-2">
+                            <button @click="semFilter = 'dup'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-red-600" x-text="semSummary && semSummary.similar"></div><div class="text-[11px] text-gray-500">дублі та ймовірні дублі</div></button>
+                            <button @click="semFilter = 'narrow'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-purple-600" x-text="semSummary && semSummary.narrow"></div><div class="text-[11px] text-gray-500">уточнення (ризик канібалізації)</div></button>
+                            <button @click="semFilter = 'variants'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-green-600" x-text="semSummary && semSummary.variants"></div><div class="text-[11px] text-gray-500">різні варіанти — відсіяно</div></button>
+                            <button @click="semFilter = 'topic'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-gray-600" x-text="semSummary && semSummary.topic"></div><div class="text-[11px] text-gray-500">лише схожа тема</div></button>
+                            <button @click="semFilter = 'low'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-orange-600" x-text="semSummary && semSummary.low"></div><div class="text-[11px] text-gray-500">низька релевантність</div></button>
+                        </div>
+                        <p x-show="semSummary && semSummary.judged && !semRunning" class="text-[11px] text-gray-500 mt-2" x-text="semSummary ? ('ШІ перевірив пар: ' + semSummary.judged) : ''"></p>
+                    </div>
+
+                    <div x-show="semTab === 'search'">
+                        <p class="text-xs text-gray-500 mb-3">Введіть запит — побачите найрелевантніші за змістом сторінки (не за входженням слів). Корисно для мапінгу ключових слів і перелінковки.</p>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" x-model="semQuery" @keydown.enter="runSemanticSearch()" class="input-box flex-1" placeholder="наприклад: жіночі вечірні сукні">
+                            <button @click="runSemanticSearch()" :disabled="!semQuery.trim() || semSearching" class="btn-primary px-4 rounded text-xs font-semibold"><i class="ph" :class="semSearching ? 'ph-spinner animate-spin' : 'ph-magnifying-glass'"></i></button>
+                        </div>
+                        <div x-show="semSearchError" class="text-xs text-red-600 mb-2" x-text="semSearchError"></div>
+                        <div class="space-y-1 max-h-80 overflow-auto">
+                            <template x-for="r in semSearchResults" :key="r.url">
+                                <div class="flex items-center gap-2 text-xs py-1 border-b border-gray-100">
+                                    <span class="w-14 text-right font-mono" :class="r.score > 0.75 ? 'text-green-600' : 'text-gray-500'" x-text="r.score.toFixed(3)"></span>
+                                    <span class="flex-1 truncate" :title="r.url"><span class="text-gray-800" x-text="r.title && r.title !== '-' ? r.title : ''"></span> <span class="text-gray-400" x-text="r.url"></span></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div x-show="semTab === 'map'">
+                        <p class="text-xs text-gray-500 mb-2">Кожна точка — сторінка. Схожі за змістом сторінки розташовані поруч і мають однаковий колір; відірвані точки на краях — можливі сторінки «не в темі». Наведіть на точку, щоб побачити URL.</p>
+                        <div x-show="mapLoading" class="text-xs text-gray-500 py-10 text-center"><i class="ph ph-spinner animate-spin"></i> Будую карту...</div>
+                        <div x-show="mapError" class="text-xs text-red-600 mb-2" x-text="mapError"></div>
+                        <div x-show="!mapLoading && clusterData" class="relative">
+                            <canvas id="clusterCanvas" width="620" height="380" class="w-full rounded border border-gray-200" @mousemove="mapHover($event)" @mouseleave="mapTip = ''"></canvas>
+                            <div x-show="mapTip" class="absolute pointer-events-none bg-gray-900 text-white text-[11px] px-2 py-1 rounded shadow" style="max-width: 420px; word-break: break-all;" :style="'left:' + mapTipX + 'px; top:' + mapTipY + 'px'" x-text="mapTip"></div>
+                            <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-gray-600">
+                                <template x-for="c in (clusterData ? clusterData.clusters : [])" :key="c.id">
+                                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" :style="'background:' + clusterColor(c.id)"></span><span x-text="c.name + ' (' + c.size + ')'"></span></span>
+                                </template>
+                            </div>
+                            <p x-show="clusterData && clusterData.sampled" class="text-[11px] text-gray-400 mt-1" x-text="clusterData ? ('Показано вибірку ' + clusterData.points.length + ' з ' + clusterData.total + ' сторінок') : ''"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Similar pages for one URL -->
+                <div x-show="activeSettings === 'similar'">
+                    <p class="text-xs text-gray-500 mb-2 break-all">Сторінки, схожі за змістом на <b class="text-gray-800" x-text="similarFor"></b></p>
+                    <div x-show="similarLoading" class="text-xs text-gray-500 py-6 text-center"><i class="ph ph-spinner animate-spin"></i></div>
+                    <div class="space-y-1 max-h-96 overflow-auto">
+                        <template x-for="r in similarList" :key="r.url">
+                            <div class="flex items-start gap-2 text-xs py-1.5 border-b border-gray-100 cursor-pointer hover:bg-gray-50" @click="compareUrls(similarFor, r.url)" title="Порівняти">
+                                <span class="w-14 text-right font-mono pt-0.5 text-gray-600" x-text="r.score.toFixed(3)"></span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="block truncate text-gray-800" x-text="r.title && r.title !== '-' ? r.title : ''"></span>
+                                    <span class="block truncate text-gray-500" x-text="r.url"></span>
+                                </span>
+                                <span class="whitespace-nowrap" :class="verdictClass(r.verdict)" :title="r.reason" x-text="r.verdict"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Compare two pages -->
+                <div x-show="activeSettings === 'compare'">
+                    <div x-show="compareLoading" class="text-xs text-gray-500 py-6 text-center"><i class="ph ph-spinner animate-spin"></i></div>
+                    <template x-if="compareData && !compareLoading">
+                        <div>
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="text-2xl font-bold text-gray-800" x-text="compareData.score !== null ? compareData.score.toFixed(3) : '—'"></div>
+                                <div class="text-xs text-gray-500 flex-1">
+                                    семантична схожість · порівнювались <b x-text="compareData.source === 'title' ? 'title' : 'title + текст сторінки'"></b>
+                                    <div class="mt-1"><b :class="verdictClass(compareData.verdict)" x-text="compareData.verdict || '—'"></b> <span class="text-gray-600" x-text="compareData.reason"></span></div>
+                                    <div x-show="compareData.ai" class="mt-0.5">ШІ: <b :class="verdictClass(compareData.ai && compareData.ai.label)" x-text="compareData.ai && compareData.ai.label"></b> <span class="text-gray-600" x-text="compareData.ai && compareData.ai.why"></span></div>
+                                </div>
+                                <button @click="activeSettings = similarFor ? 'similar' : null" x-show="similarFor" class="btn-secondary px-3 py-1 rounded text-[11px]">← До списку</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <template x-for="side in [compareData.a, compareData.b]" :key="side.url">
+                                    <div class="rounded border border-gray-200 p-3 min-w-0">
+                                        <div class="text-[11px] text-blue-600 break-all mb-2 select-text" x-text="side.url"></div>
+                                        <div class="text-[10px] uppercase tracking-wide text-gray-400">Title</div>
+                                        <div class="text-sm font-semibold text-gray-800 mb-2 select-text" x-text="side.title || '-'"></div>
+                                        <div class="text-[10px] uppercase tracking-wide text-gray-400">H1</div>
+                                        <div class="text-xs text-gray-700 mb-2 select-text" x-text="side.h1 || '-'"></div>
+                                        <div class="flex flex-wrap gap-1 mb-2 text-[10px]">
+                                            <span x-show="side.lang" class="px-1.5 rounded bg-gray-100 text-gray-600" x-text="'мова: ' + side.lang"></span>
+
+                                        </div>
+                                        <div class="text-[10px] uppercase tracking-wide text-gray-400">Що порівнювалось</div>
+                                        <div class="text-xs text-gray-700 max-h-48 overflow-auto whitespace-pre-wrap border border-gray-100 rounded p-2 bg-gray-50 select-text" x-text="side.compared || '(тексту немає)'"></div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mt-3 text-[11px]">
+                                <div class="col-span-2"><span class="text-gray-400">Спільні слова (з урахуванням форми, порядку, опечаток):</span> <span class="text-gray-700" x-text="(compareData.matched || []).join(', ') || '—'"></span></div>
+                                <div><span class="text-gray-400">Лише ліворуч:</span> <b class="text-gray-800" x-text="compareData.only_a.join(', ') || '—'"></b></div>
+                                <div><span class="text-gray-400">Лише праворуч:</span> <b class="text-gray-800" x-text="compareData.only_b.join(', ') || '—'"></b></div>
+                            </div>
+                        </div>
+                    </template>
+                    <div x-show="compareError" class="text-xs text-red-600" x-text="compareError"></div>
+                </div>
+
+                <!-- Crawl history (autosave) -->
+                <div x-show="activeSettings === 'crawls'">
+                    <p class="text-xs text-gray-500 mb-3">Кожне сканування автоматично зберігається на диск під час роботи. Якщо програму закрили або вимкнулось світло — натисніть «Продовжити», і сканування піде далі з того самого місця. Зберігаються останні 15 завершених сканувань.</p>
+                    <div x-show="crawlsLoading" class="text-xs text-gray-500 py-6 text-center"><i class="ph ph-spinner animate-spin"></i> Завантаження...</div>
+                    <div x-show="!crawlsLoading && savedCrawls.length === 0" class="text-xs text-gray-400 italic py-6 text-center">Поки що немає збережених сканувань.</div>
+                    <div class="space-y-2">
+                        <template x-for="c in savedCrawls" :key="c.id">
+                            <div class="rounded border border-gray-200 p-3 flex items-center gap-3">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm font-semibold text-gray-800 truncate" x-text="crawlTitle(c)"></span>
+                                        <span class="text-[10px] px-1.5 rounded font-semibold uppercase tracking-wide"
+                                              :class="c.interrupted ? 'bg-amber-100 text-amber-800' : (c.status === 'finished' ? 'bg-gray-100 text-green-600' : 'bg-gray-100 text-gray-600')"
+                                              x-text="c.interrupted ? 'перервано' : (c.status === 'finished' ? 'завершено' : (c.status === 'stopped' ? 'зупинено' : c.status))"></span>
+                                    </div>
+                                    <div class="text-[11px] text-gray-500 mt-0.5">
+                                        <span x-text="fmtTime(c.updated)"></span> ·
+                                        <span x-text="modeLabel(c.mode)"></span> ·
+                                        <span x-text="c.results.toLocaleString('uk-UA') + ' сторінок'"></span>
+                                        <span x-show="c.resumable" x-text="' · у черзі ' + c.queued.toLocaleString('uk-UA')"></span> ·
+                                        <span x-text="c.size_mb + ' МБ'"></span>
+                                    </div>
+                                </div>
+                                <button x-show="c.resumable" @click="resumeCrawl(c.id)" :disabled="status === 'running'" class="btn-primary px-3 py-1 rounded text-[11px] font-semibold flex items-center gap-1"><i class="ph ph-play"></i> Продовжити</button>
+                                <button @click="openCrawl(c.id)" :disabled="status === 'running' || c.results === 0" class="btn-secondary px-3 py-1 rounded text-[11px]">Відкрити</button>
+                                <button @click="deleteCrawl(c)" class="text-gray-400 hover:text-red-500 px-1" title="Видалити"><i class="ph ph-trash"></i></button>
+                            </div>
+                        </template>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-3 break-all" x-show="crawlsDir">Папка: <span x-text="crawlsDir"></span></p>
+                </div>
+
+                <!-- App settings -->
+                <div x-show="activeSettings === 'app'">
+                    <div class="mb-6">
+                        <h3 class="text-xs font-bold text-gray-700 mb-2">Тема інтерфейсу</h3>
+                        <div class="flex gap-2">
+                            <template x-for="opt in [{v:'light', l:'Світла', i:'ph-sun'}, {v:'dark', l:'Темна', i:'ph-moon'}, {v:'system', l:'Як у Windows', i:'ph-desktop'}]" :key="opt.v">
+                                <button type="button" @click="setTheme(opt.v)"
+                                        class="flex-1 px-3 py-2 rounded border text-xs flex items-center justify-center gap-1.5"
+                                        :class="(settings.theme || 'light') === opt.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-700 hover:bg-gray-100'">
+                                    <i class="ph" :class="opt.i"></i><span x-text="opt.l"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="border-t border-gray-200 pt-4 mb-6">
+                        <h3 class="text-xs font-bold text-gray-700 mb-1">Історія адрес</h3>
+                        <p class="text-xs text-gray-500 mb-2">Підказки в полі адреси беруться з адрес, які ви вже сканували. Збережено: <b x-text="historyCount()"></b>.</p>
+                        <button type="button" @click="clearUrlHistory()" class="btn-secondary px-3 py-1.5 text-xs rounded" :disabled="historyCount() === 0">Очистити історію</button>
+                    </div>
+                    <div class="border-t border-gray-200 pt-4 text-xs text-gray-500 flex items-center gap-2">
+                        <img src="logo-mark.svg" alt="" class="w-6 h-6"> SEO ZOND, версія <span x-text="appVersion"></span>
                     </div>
                 </div>
             </div>
@@ -805,6 +1313,46 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
+                appVersion: '1.0.9',
+                currentCrawlId: null,
+                _syncPause: false,
+                semFilter: '',
+                semSummary: null,
+                semTab: 'analyze',
+                semRunning: false,
+                semProgress: '',
+                semDone: 0,
+                semTotal: 0,
+                semError: '',
+                semQuery: '',
+                semSearching: false,
+                semSearchError: '',
+                semSearchResults: [],
+                similarFor: '',
+                compareData: null,
+                compareLoading: false,
+                compareError: '',
+                similarList: [],
+                similarLoading: false,
+                clusterData: null,
+                mapLoading: false,
+                mapError: '',
+                mapTip: '',
+                mapTipX: 0,
+                mapTipY: 0,
+                savedCrawls: [],
+                crawlsLoading: false,
+                crawlsDir: '',
+                interruptedCrawl: null,
+                acOpen: false,
+                acField: '',
+                acIndex: -1,
+                aiProviders: [
+                    { id: 'gemini',   label: 'Gemini (Google)',    keyField: 'geminiApiKey',   modelField: 'geminiModel',   keyHint: 'AIza...',    modelHint: 'авто' },
+                    { id: 'claude',   label: 'Claude (Anthropic)', keyField: 'claudeApiKey',   modelField: 'claudeModel',   keyHint: 'sk-ant-...', modelHint: 'claude-sonnet-5-5' },
+                    { id: 'openai',   label: 'ChatGPT (OpenAI)',   keyField: 'openaiApiKey',   modelField: 'openaiModel',   keyHint: 'sk-...',     modelHint: 'gpt-5-mini' },
+                    { id: 'deepseek', label: 'DeepSeek',           keyField: 'deepseekApiKey', modelField: 'deepseekModel', keyHint: 'sk-...',     modelHint: 'deepseek-chat' }
+                ],
                 displayLimit: 5000,
                 results: [],
                 stats: { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' },
@@ -823,7 +1371,7 @@
                 geminiRawText: '',
                 geminiHtml: '',
                 geminiInput: '',
-                geminiCollapsed: false,
+                geminiCollapsed: true,
                 
                 exportStatus: 'idle',
                 exportMessage: '',
@@ -844,6 +1392,26 @@
                     renderWaitMs: 1000,
                     renderTimeoutMs: 30000,
                     renderBlockResources: true,
+                    theme: 'light', // 'light' | 'dark' | 'system'
+                    aiProvider: 'gemini', // active AI: gemini | claude | openai | deepseek
+                    claudeApiKey: '', claudeModel: '',
+                    openaiApiKey: '', openaiModel: '',
+                    deepseekApiKey: '', deepseekModel: '',
+                    urlHistory: { spider: [], sitemap: [] },
+                    backgroundMode: true,
+                    backgroundPriority: 'below_normal',
+                    autoResume: true,
+                    semanticCollect: true,
+                    embedProvider: 'gemini',
+                    embedModel: '',
+                    embedSource: 'text',
+                    ollamaUrl: 'http://localhost:11434',
+                    semThreshold: 0.95,
+                    semLowThreshold: 'auto',
+                    semSameLanguage: true,
+                    semContext: 'none',
+                    semJudge: false,
+                    semJudgeMax: 200,
                     botType: 'google_desktop',
                     customUserAgent: '',
                     cookies: [], 
@@ -874,6 +1442,31 @@
                     ]
                 },
                 
+                get hasSemantic() {
+                    const _len = this.results.length;
+                    return this.semSummary !== null || (_len > 0 && this.results[0].semSimilarity !== undefined);
+                },
+
+                semMatch(r, kind) {
+                    const v = r.semVerdict || '', f = r.semFlag || '';
+                    if (kind === 'dup') return v === 'Дубль' || v === 'Ймовірний дубль';
+                    if (kind === 'narrow') return v === 'Уточнення';
+                    if (kind === 'variants') return v === 'Різні варіанти';
+                    if (kind === 'topic') return v === 'Схожа тема';
+                    if (kind === 'low') return f.includes('Низька');
+                    return true;
+                },
+                semCount(kind) {
+                    const _len = this.results.length;
+                    let n = 0;
+                    for (const r of this.results) if (this.semMatch(r, kind)) n++;
+                    return n;
+                },
+                verdictClass(v) {
+                    return {'Дубль': 'text-red-600 font-semibold', 'Ймовірний дубль': 'text-orange-600 font-semibold', 'Уточнення': 'text-purple-600',
+                            'Різні варіанти': 'text-green-600', 'Схожа тема': 'text-gray-500'}[v] || 'text-gray-500';
+                },
+
                 get hasLastmod() {
                     const _len = this.results.length;
                     return _len > 0 && this.results[0].lastmod !== undefined;
@@ -889,12 +1482,14 @@
                     const _sk = this.sortKey;
                     const _sd = this.sortDirection;
                     const _sq = this.searchQuery;
+                    const _sf = this.semFilter;
                     
-                    if (_sq.trim() === '' && _sd === 'none') {
+                    if (_sq.trim() === '' && _sd === 'none' && !_sf) {
                         return this.results;
                     }
                     
                     let res = this.results;
+                    if (_sf) res = res.filter(r => this.semMatch(r, _sf));
                     
                     // Filter
                     if (this.searchQuery.trim() !== '') {
@@ -964,7 +1559,9 @@
                                     delete res.settings.productCountRule;
                                 }
                                 this.settings = { ...this.settings, ...res.settings };
+                                this.applyTheme();
                             }
+                            this.checkInterruptedCrawl();
                         } catch (e) {
                             console.error(e);
                         }
@@ -1018,6 +1615,28 @@
                     };
                     window.onScanProgress = (progress) => {
                         this.stats = progress.stats;
+                        if (this._syncPause && progress.stats) {
+                            this._syncPause = false;
+                            this.status = progress.stats.paused ? 'paused' : 'running';
+                        }
+                    };
+                    window.onSemanticProgress = (msg, done, total) => {
+                        this.semProgress = msg; this.semDone = done; this.semTotal = total;
+                    };
+                    window.onSemanticDone = (map, summary) => {
+                        this.semRunning = false;
+                        this.semProgress = '';
+                        this.semSummary = summary;
+                        for (const r of this.results) {
+                            const m = map[r.url];
+                            if (m) Object.assign(r, m);
+                        }
+                        this.results = this.results.slice();
+                    };
+                    window.onSemanticError = (err) => {
+                        this.semRunning = false;
+                        this.semProgress = '';
+                        this.semError = err;
                     };
                     window.onScanFinish = (stats) => {
                         if (stats) this.stats = stats;
@@ -1052,7 +1671,7 @@
                     };
                     window.onGeminiError = (err) => {
                         this.geminiStatus = 'complete';
-                        this.geminiHtml = `<div style="color: red; border: 1px solid red; padding: 10px; background: #fff5f5; border-radius: 4px;"><b>Помилка:</b> ${err}</div>`;
+                        this.geminiHtml = `<div style="color: red; border: 1px solid red; padding: 10px; background: rgba(239,68,68,.08); border-radius: 4px;"><b>Помилка:</b> ${err}</div>`;
                     };
                     window.onAutoDetectComplete = (res) => {
                         const btn = document.getElementById('autoDetectBtn');
@@ -1245,9 +1864,11 @@
                             return;
                         }
                         urlsToScan = [url];
+                        this.addToHistory('spider', url);
                     } else if (this.settings.crawlMode === 'sitemap') {
                         urlsToScan = this.sitemapUrl.split(/[\s,]+/).map(u => u.trim()).filter(u => u !== '');
                         if (urlsToScan.length === 0) return;
+                        this.addToHistory('sitemap', this.sitemapUrl);
                     } else {
                         if (!this.urlList.trim()) return;
                         urlsToScan = this.urlList.split('\n').filter(u => u.trim() !== '');
@@ -1262,8 +1883,17 @@
                     this.geminiStatus = 'idle';
                     this.geminiHtml = '';
                     
+                    this.semSummary = null;
+                    this.semFilter = '';
                     if(window.pywebview) {
-                        window.pywebview.api.start_scan(urlsToScan, JSON.parse(JSON.stringify(this.settings)));
+                        window.pywebview.api.start_scan(urlsToScan, JSON.parse(JSON.stringify(this.settings))).then(res => {
+                            if (res && res.status === 'already_running') {
+                                this.status = 'idle';
+                                alert('Зараз уже йде сканування у фоні. Дочекайтесь його завершення або зупиніть його.');
+                                return;
+                            }
+                            this.currentCrawlId = (res && res.crawl_id) || null;
+                        });
                     } else {
                         setTimeout(() => { this.status = 'idle'; this.triggerGemini(); }, 2000);
                     }
@@ -1289,7 +1919,9 @@
                 triggerGemini() {
                     if(this.results.length === 0) return;
                     if(!this.settings.geminiEnabled) {
-                        this.geminiStatus = 'idle';
+                        this.geminiStatus = 'complete';
+                        this.geminiRawText = '';
+                        this.geminiHtml = '<p>ШІ-асистент вимкнено. Увімкніть його в розділі <b>«Інтеграції»</b>.</p>';
                         return;
                     }
                     this.geminiStatus = 'loading';
@@ -1323,13 +1955,13 @@
                 
                 exportCSV() {
                     if(window.pywebview) {
-                        window.pywebview.api.export_csv(JSON.parse(JSON.stringify(this.results)));
+                        window.pywebview.api.export_csv(this.currentCrawlId ? [] : JSON.parse(JSON.stringify(this.results)), null, this.currentCrawlId);
                     }
                 },
                 
                 exportExcel() {
                     if(window.pywebview) {
-                        window.pywebview.api.export_excel(JSON.parse(JSON.stringify(this.results)));
+                        window.pywebview.api.export_excel(this.currentCrawlId ? [] : JSON.parse(JSON.stringify(this.results)), null, this.currentCrawlId);
                     }
                 },
 
@@ -1397,6 +2029,9 @@
                 },
                 
                 loadProject() {
+                    this.currentCrawlId = null;
+                    this.semSummary = null;
+                    this.semFilter = '';
                     if(window.pywebview) {
                         window.pywebview.api.load_project().then((res) => {
                             if (res && res.status === 'success') {
@@ -1421,6 +2056,264 @@
                     this.persistSettings();
                 },
                 
+                // ---------- semantic similarity ----------
+                openSemantic() {
+                    this.semTab = 'analyze';
+                    this.semError = '';
+                    this.activeSettings = 'semantic';
+                },
+                runSemantic() {
+                    if (!this.currentCrawlId || !window.pywebview) return;
+                    this.semRunning = true; this.semError = ''; this.semProgress = 'Підготовка...'; this.semDone = 0; this.semTotal = 0;
+                    this.clusterData = null;
+                    window.pywebview.api.semantic_analyze(this.currentCrawlId, JSON.parse(JSON.stringify(this.settings)));
+                },
+                async runSemanticSearch() {
+                    if (!this.semQuery.trim() || !this.currentCrawlId) return;
+                    this.semSearching = true; this.semSearchError = '';
+                    const res = await window.pywebview.api.semantic_search(this.currentCrawlId, this.semQuery.trim(), JSON.parse(JSON.stringify(this.settings)));
+                    this.semSearching = false;
+                    if (res && res.status === 'success') this.semSearchResults = res.data; else this.semSearchError = (res && res.message) || 'Помилка';
+                },
+                async showSimilar(url) {
+                    this.similarFor = url; this.similarList = []; this.similarLoading = true;
+                    this.activeSettings = 'similar';
+                    const res = await window.pywebview.api.semantic_similar(this.currentCrawlId, url, JSON.parse(JSON.stringify(this.settings)));
+                    this.similarLoading = false;
+                    this.similarList = (res && res.status === 'success') ? res.data : [];
+                },
+                async compareUrls(a, b) {
+                    this.compareData = null; this.compareError = ''; this.compareLoading = true;
+                    if (this.activeSettings !== 'similar') this.similarFor = '';
+                    this.activeSettings = 'compare';
+                    const res = await window.pywebview.api.semantic_compare(this.currentCrawlId, a, b, JSON.parse(JSON.stringify(this.settings)));
+                    this.compareLoading = false;
+                    if (res && res.status === 'success') this.compareData = res.data; else this.compareError = (res && res.message) || 'Помилка';
+                },
+                clusterColor(i) {
+                    const c = ['#5B6CFF', '#FF3D9A', '#22C55E', '#F59E0B', '#8B3DFF', '#06B6D4', '#EF4444', '#84CC16', '#EC4899', '#14B8A6', '#F97316', '#6366F1'];
+                    return c[i % c.length];
+                },
+                async loadClusterMap() {
+                    if (this.clusterData || this.mapLoading || !this.currentCrawlId) { this.$nextTick(() => this.drawClusterMap()); return; }
+                    this.mapLoading = true; this.mapError = '';
+                    const res = await window.pywebview.api.semantic_clusters(this.currentCrawlId, JSON.parse(JSON.stringify(this.settings)));
+                    this.mapLoading = false;
+                    if (res && res.status === 'success') { this.clusterData = res.data; this.$nextTick(() => this.drawClusterMap()); }
+                    else this.mapError = (res && res.message) || 'Помилка';
+                },
+                drawClusterMap() {
+                    const cv = document.getElementById('clusterCanvas');
+                    if (!cv || !this.clusterData) return;
+                    const ctx = cv.getContext('2d');
+                    const W = cv.width, H = cv.height, pad = 14;
+                    ctx.clearRect(0, 0, W, H);
+                    this._mapPts = [];
+                    for (const p of this.clusterData.points) {
+                        const x = pad + p.x * (W - 2 * pad), y = pad + (1 - p.y) * (H - 2 * pad);
+                        ctx.fillStyle = this.clusterColor(p.c);
+                        ctx.globalAlpha = 0.75;
+                        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+                        this._mapPts.push([x, y, p.url]);
+                    }
+                    ctx.globalAlpha = 1;
+                },
+                mapHover(e) {
+                    const cv = e.target, r = cv.getBoundingClientRect();
+                    const sx = cv.width / r.width, sy = cv.height / r.height;
+                    const mx = (e.clientX - r.left) * sx, my = (e.clientY - r.top) * sy;
+                    let best = null, bd = 64;
+                    for (const p of (this._mapPts || [])) {
+                        const d = (p[0] - mx) ** 2 + (p[1] - my) ** 2;
+                        if (d < bd) { bd = d; best = p; }
+                    }
+                    this.mapTip = best ? best[2] : '';
+                    this.mapTipX = Math.min(e.clientX - r.left + 12, r.width - 200);
+                    this.mapTipY = e.clientY - r.top + 12;
+                },
+
+                // ---------- saved crawls (autosave) ----------
+                crawlTitle(c) {
+                    const u = (c.start_urls && c.start_urls[0]) || c.label || c.id;
+                    return u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                },
+                fmtTime(ts) {
+                    if (!ts) return '';
+                    const d = new Date(ts * 1000);
+                    return d.toLocaleDateString('uk-UA') + ' ' + d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
+                },
+                modeLabel(m) {
+                    return {spider: 'Spider', list: 'Список', sitemap: 'Sitemap'}[m] || m;
+                },
+                async refreshCrawls() {
+                    if (!window.pywebview) return;
+                    this.crawlsLoading = true;
+                    try {
+                        const res = await window.pywebview.api.list_saved_crawls();
+                        this.savedCrawls = (res && res.crawls) || [];
+                        this.crawlsDir = (res && res.dir) || '';
+                    } catch (e) { this.savedCrawls = []; }
+                    this.crawlsLoading = false;
+                },
+                async checkInterruptedCrawl() {
+                    await this.refreshCrawls();
+                    const alive = this.savedCrawls.find(c => c.alive);
+                    if (alive && this.status !== 'running') {
+                        // the window was closed while a background crawl kept running -> show it again
+                        this._prepareForLoad();
+                        this.status = 'running';
+                        this._syncPause = true;
+                        this.currentCrawlId = alive.id;
+                        if (alive.mode === 'spider' && alive.start_urls && alive.start_urls[0]) this.startUrl = alive.start_urls[0];
+                        await window.pywebview.api.attach_crawl(alive.id);
+                        return;
+                    }
+                    this.interruptedCrawl = this.savedCrawls.find(c => c.interrupted && c.resumable) || null;
+                },
+                openCrawlHistory() {
+                    this.activeSettings = 'crawls';
+                    this.refreshCrawls();
+                },
+                _prepareForLoad() {
+                    this.results = [];
+                    this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' };
+                    this.displayLimit = 5000;
+                    this.geminiStatus = 'idle';
+                    this.geminiHtml = '';
+                    this.interruptedCrawl = null;
+                    this.activeSettings = null;
+                    this.semSummary = null;
+                    this.semFilter = '';
+                },
+                async resumeCrawl(id) {
+                    if (!window.pywebview || this.status === 'running') return;
+                    this._prepareForLoad();
+                    this.status = 'running';
+                    this.currentCrawlId = id;
+                    const res = await window.pywebview.api.resume_saved_crawl(id, JSON.parse(JSON.stringify(this.settings)));
+                    if (!res || res.status !== 'started') {
+                        this.status = 'idle';
+                        alert('Не вдалося продовжити сканування: ' + ((res && res.message) || 'невідома помилка'));
+                        return;
+                    }
+                    const m = res.meta || {};
+                    if (m.mode === 'spider' && m.start_urls && m.start_urls[0]) this.startUrl = m.start_urls[0];
+                    if (m.mode === 'sitemap' && m.start_urls) this.sitemapUrl = m.start_urls.join(' ');
+                },
+                async openCrawl(id) {
+                    if (!window.pywebview || this.status === 'running') return;
+                    this._prepareForLoad();
+                    this.status = 'running';
+                    this.currentCrawlId = id;
+                    await window.pywebview.api.open_saved_crawl(id);
+                },
+                async deleteCrawl(c) {
+                    if (!confirm('Видалити збережене сканування ' + this.crawlTitle(c) + '?')) return;
+                    await window.pywebview.api.delete_saved_crawl(c.id);
+                    if (this.interruptedCrawl && this.interruptedCrawl.id === c.id) this.interruptedCrawl = null;
+                    this.refreshCrawls();
+                },
+
+                // ---------- URL autocomplete (history of scanned addresses) ----------
+                acMode() {
+                    return this.acField === 'sitemapUrl' ? 'sitemap' : 'spider';
+                },
+                acNorm(u) {
+                    return (u || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '');
+                },
+                acItems() {
+                    const hist = ((this.settings.urlHistory || {})[this.acMode()]) || [];
+                    const value = this[this.acField] || '';
+                    const q = this.acNorm(value);
+                    if (!q) return hist.slice(0, 8);
+                    return hist.filter(h => h !== value.trim() && this.acNorm(h).includes(q)).slice(0, 8);
+                },
+                acHighlight(item) {
+                    const esc = (t) => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+                    const q = this.acNorm(this[this.acField] || '');
+                    const low = item.toLowerCase();
+                    const i = q ? low.indexOf(q) : -1;
+                    if (i < 0) return esc(item);
+                    return esc(item.slice(0, i)) + '<b>' + esc(item.slice(i, i + q.length)) + '</b>' + esc(item.slice(i + q.length));
+                },
+                acShow(field) {
+                    if (this.status === 'running') return;
+                    this.acField = field;
+                    this.acOpen = true;
+                    this.acIndex = -1;
+                },
+                acChoose(item) {
+                    this[this.acField] = item;
+                    this.acOpen = false;
+                    this.acIndex = -1;
+                },
+                acKey(e, field) {
+                    this.acField = field;
+                    const items = this.acOpen ? this.acItems() : [];
+                    if (e.key === 'ArrowDown' && items.length) {
+                        e.preventDefault(); this.acOpen = true;
+                        this.acIndex = (this.acIndex + 1) % items.length;
+                    } else if (e.key === 'ArrowUp' && items.length) {
+                        e.preventDefault();
+                        this.acIndex = this.acIndex <= 0 ? items.length - 1 : this.acIndex - 1;
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (items.length && this.acIndex >= 0) { this.acChoose(items[this.acIndex]); }
+                        else { this.acOpen = false; this.startScan(); }
+                    } else if (e.key === 'Escape') {
+                        this.acOpen = false;
+                    } else if (e.key === 'Tab' && items.length && this.acIndex >= 0) {
+                        this.acChoose(items[this.acIndex]);
+                    }
+                },
+                acRemove(item) {
+                    const h = this.settings.urlHistory || {};
+                    const mode = this.acMode();
+                    h[mode] = (h[mode] || []).filter(x => x !== item);
+                    this.settings.urlHistory = { ...h };
+                    this.persistSettings();
+                },
+                addToHistory(mode, value) {
+                    value = (value || '').trim();
+                    if (!value) return;
+                    const h = this.settings.urlHistory || {};
+                    const list = (h[mode] || []).filter(x => x !== value);
+                    list.unshift(value);
+                    h[mode] = list.slice(0, 30);
+                    this.settings.urlHistory = { ...h };
+                    this.persistSettings();
+                },
+                historyCount() {
+                    const h = this.settings.urlHistory || {};
+                    return (h.spider || []).length + (h.sitemap || []).length;
+                },
+                clearUrlHistory() {
+                    this.settings.urlHistory = { spider: [], sitemap: [] };
+                    this.persistSettings();
+                },
+
+                isScanTab() {
+                    return ['speed', 'images', 'bot'].includes(this.activeSettings);
+                },
+
+                activeAiLabel() {
+                    const p = this.aiProviders.find(x => x.id === (this.settings.aiProvider || 'gemini'));
+                    return p ? p.label : 'Gemini';
+                },
+
+                applyTheme() {
+                    const t = this.settings.theme || 'light';
+                    try { localStorage.setItem('zond-theme', t); } catch (e) {}
+                    const dark = t === 'dark' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+                    document.documentElement.classList.toggle('dark', dark);
+                },
+
+                setTheme(t) {
+                    this.settings.theme = t;
+                    this.applyTheme();
+                    this.persistSettings();
+                },
+
                 sortBy(key) {
                     if (this.sortKey !== key) {
                         this.sortKey = key;
@@ -1447,15 +2340,19 @@
                 getSettingsTitle() {
                     const map = {
                         'spider': 'Правила Crawling',
-                        'bot': 'Конфігурація Ботів',
+                        'bot': 'Налаштування сканування',
                         'types': 'Правила типів сторінок',
                         'lang': 'Правила визначення мови',
                         'seo': 'Налаштування SEO-блоку',
                         'xpath': 'Кастомні XPath',
-                        'images': 'Налаштування зображень',
-                        'speed': 'Ресурси та Проксі',
-                        'api': 'Налаштування API',
-                        'serpstat': 'Налаштування Serpstat'
+                        'images': 'Налаштування сканування',
+                        'speed': 'Налаштування сканування',
+                        'integrations': 'Інтеграції',
+                        'crawls': 'Історія сканувань',
+                        'semantic': 'Семантика (embeddings)',
+                        'similar': 'Семантично схожі сторінки',
+                        'compare': 'Порівняння сторінок',
+                        'app': 'Налаштування програми'
                     };
                     return map[this.activeSettings] || 'Налаштування';
                 }
