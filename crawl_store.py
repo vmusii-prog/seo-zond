@@ -1,7 +1,7 @@
 """
 Crash-safe autosave of a crawl.
 
-One SQLite file per crawl in  %LOCALAPPDATA%\\SEO ZOND\\crawls\\  (outside the program folder,
+One SQLite file per crawl in  %LOCALAPPDATA%\\SEO ZOND\\crawls\\  (macOS: ~/Library/Application Support/SEO ZOND/crawls; outside the program folder,
 so rebuilding / updating the app never touches it).
 
 SSD-friendly by design:
@@ -28,8 +28,8 @@ ST_QUEUED, ST_DONE = 0, 1
 
 
 def crawls_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    d = os.path.join(base, "SEO ZOND", "crawls")
+    from platform_utils import data_dir
+    d = os.path.join(data_dir(), "crawls")
     os.makedirs(d, exist_ok=True)
     return d
 

@@ -114,8 +114,11 @@ class Renderer:
             launch_kwargs["proxy"] = {"server": self.proxy}
 
         errors = []
-        # 1) Edge (always present on Windows), 2) Chrome, 3) Playwright's own Chromium
-        for channel, name in (("msedge", "Microsoft Edge"), ("chrome", "Google Chrome"), (None, "Chromium")):
+        # Windows: 1) Edge (always present), 2) Chrome; macOS: Chrome first; last: Playwright's own Chromium
+        order = [("msedge", "Microsoft Edge"), ("chrome", "Google Chrome")]
+        if sys.platform == "darwin":
+            order.reverse()
+        for channel, name in order + [(None, "Chromium")]:
             try:
                 kw = dict(launch_kwargs)
                 if channel:
@@ -127,7 +130,7 @@ class Renderer:
                 errors.append(f"{name}: {str(e).splitlines()[0][:150]}")
         if not self._browser:
             await self._pw.stop()
-            raise RendererError("Не знайдено браузер для рендерингу JS (потрібен Edge або Chrome). " + " | ".join(errors))
+            raise RendererError("Не знайдено браузер для рендерингу JS: встановіть Google Chrome або Microsoft Edge. " + " | ".join(errors))
 
         ctx_kwargs = {"ignore_https_errors": True, "java_script_enabled": True}
         if self.user_agent:

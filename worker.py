@@ -2,7 +2,10 @@
 Background crawl worker for SEO ZOND.
 
     SEO_ZOND.exe --worker <crawl_id> [--resume]   run one crawl without a window
-    SEO_ZOND.exe --resume-pending                 (at Windows logon) continue a crawl interrupted by a power cut
+    SEO_ZOND.exe --resume-pending                 (at logon) continue a crawl interrupted by a power cut
+
+macOS: no tray icon (a background process cannot own a menu-bar item safely); the finish is announced
+with a system notification, sleep is blocked with `caffeinate`, the logon entry is a LaunchAgent.
 
 The worker:
   * runs with LOW process priority (your apps always win), optional "efficiency mode" in quiet mode;
@@ -21,6 +24,8 @@ import time
 from crawl_store import CrawlStore, list_crawls, read_control, control_path
 
 IS_WIN = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
+LAUNCH_AGENT_ID = "ua.seozond.resume"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "SEOZondResume"
 UI_MUTEX = "SEOZond.UI.Instance"
@@ -57,11 +62,31 @@ def set_priority(level):
                 k32.SetProcessInformation(k32.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st))
         else:
             os.nice({"normal": 0, "below_normal": 10, "idle": 19}.get(level, 10))
+            if IS_MAC and level == "idle":
+                # background QoS: efficiency cores, throttled disk/network I/O
+                subprocess.run(["taskpolicy", "-b", "-p", str(os.getpid())],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except Exception:
         pass
 
 
+_CAFFEINATE = None
+
+
 def keep_awake(on):
+    global _CAFFEINATE
+    if IS_MAC:
+        try:
+            if on and _CAFFEINATE is None:
+                # -i: no idle sleep while this process lives (-w ends caffeinate with us even after a crash)
+                _CAFFEINATE = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())],
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif not on and _CAFFEINATE is not None:
+                _CAFFEINATE.terminate()
+                _CAFFEINATE = None
+        except Exception:
+            pass
+        return
     if not IS_WIN:
         return
     try:
@@ -74,6 +99,9 @@ def keep_awake(on):
 
 def set_autostart(on):
     """While a crawl runs, register '--resume-pending' at logon so a power cut does not lose the crawl."""
+    if IS_MAC:
+        _mac_launch_agent(on)
+        return
     if not IS_WIN:
         return
     try:
@@ -91,9 +119,28 @@ def set_autostart(on):
         pass
 
 
+def _mac_launch_agent(on):
+    path = os.path.join(os.path.expanduser("~"), "Library", "LaunchAgents", LAUNCH_AGENT_ID + ".plist")
+    try:
+        if not on:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        import plistlib
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = {"Label": LAUNCH_AGENT_ID, "ProgramArguments": app_command("--resume-pending"),
+                "RunAtLoad": True, "ProcessType": "Background",
+                "AbandonProcessGroup": True}  # the worker it starts must outlive this short job
+        with open(path, "wb") as f:
+            plistlib.dump(data, f)
+    except Exception:
+        pass
+
+
 def ui_is_open():
     if not IS_WIN:
-        return False
+        from platform_utils import ui_lock_taken
+        return ui_lock_taken()
     try:
         import ctypes
         h = ctypes.windll.kernel32.OpenMutexW(0x00100000, False, UI_MUTEX)  # SYNCHRONIZE
@@ -126,6 +173,8 @@ class Tray:
         self.paused = False
         self.on_pause, self.on_resume, self.on_stop = on_pause, on_resume, on_stop
         self.title = title
+        if IS_MAC:
+            return
         try:
             import pystray
             from PIL import Image
@@ -171,6 +220,10 @@ class Tray:
                 pass
 
     def notify(self, text):
+        if IS_MAC:
+            from platform_utils import notify
+            notify(text)
+            return
         if self.icon:
             try:
                 self.icon.notify(text, "SEO ZOND")
@@ -273,7 +326,7 @@ def run_worker(crawl_id, resume=False):
 
 
 def resume_pending():
-    """Called at Windows logon: continue the latest crawl that was cut off (e.g. power failure)."""
+    """Called at logon: continue the latest crawl that was cut off (e.g. power failure)."""
     time.sleep(20)  # let Windows finish starting / network come up
     for c in list_crawls():
         if c["alive"]:

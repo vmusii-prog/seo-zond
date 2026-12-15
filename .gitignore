@@ -10,6 +10,7 @@ env/
 build/
 dist/
 *.spec
+dist_release/
 
 # Application Data
 settings.json

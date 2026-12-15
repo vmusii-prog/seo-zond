@@ -10,9 +10,11 @@ if __name__ == "__main__" and len(_sys.argv) > 1 and _sys.argv[1] in ("--worker"
 
 import time
 t0 = time.time()
+import platform_utils
+SETTINGS_FILE = platform_utils.settings_path()
 def log_startup(msg):
     try:
-        with open("startup.log", "a", encoding="utf-8") as f:
+        with open(platform_utils.log_path(), "a", encoding="utf-8") as f:
             f.write(f"[{time.time()-t0:.3f}s] {msg}\n")
     except:
         pass
@@ -31,12 +33,14 @@ import csv
 import tempfile
 import uuid
 
-# Explicit imports for PyInstaller to bundle Qt GUI backend
-import PySide6.QtCore
-import PySide6.QtGui
-import PySide6.QtWebEngineCore
-import PySide6.QtWebEngineWidgets
-import PySide6.QtWidgets
+# Windows: Qt GUI backend (explicit imports so PyInstaller bundles it).
+# macOS: the system WebKit (Cocoa) backend of pywebview - no Qt needed.
+if sys.platform == "win32":
+    import PySide6.QtCore
+    import PySide6.QtGui
+    import PySide6.QtWebEngineCore
+    import PySide6.QtWebEngineWidgets
+    import PySide6.QtWidgets
 
 # Force unique cache directory to prevent WebView2 lockups on subsequent launches
 os.environ["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tempfile.gettempdir(), f"seo_zond_{uuid.uuid4().hex}")
@@ -67,9 +71,10 @@ class Api:
 
     def open_help(self):
         log_startup("open_help called")
-        html_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui', 'help.html')
+        html_file = _resource_path('ui', 'help.html')
         import webbrowser
-        webbrowser.open(f'file:///{html_file}'.replace('\\', '/'))
+        from pathlib import Path
+        webbrowser.open(Path(html_file).resolve().as_uri())
 
     def set_window(self, window):
         self.window = window
@@ -199,7 +204,7 @@ class Api:
     def open_crawls_folder(self):
         try:
             from crawl_store import crawls_dir
-            os.startfile(crawls_dir())  # Windows only
+            platform_utils.open_folder(crawls_dir())
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -485,9 +490,9 @@ class Api:
         def run_detect():
             try:
                 settings = {}
-                if os.path.exists("settings.json"):
+                if os.path.exists(SETTINGS_FILE):
                     try:
-                        with open("settings.json", "r", encoding="utf-8") as f:
+                        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                             settings = json.load(f)
                     except Exception:
                         pass
@@ -569,15 +574,14 @@ class Api:
             return {"status": "success"}
         except Exception:
             try:
-                import subprocess
-                subprocess.run(['clip.exe'], input=text.encode('utf-16le'), check=True)
+                platform_utils.copy_text(text)
                 return {"status": "success"}
             except Exception as e:
                 return {"status": "error", "message": str(e)}
 
     def save_settings(self, settings):
         try:
-            with open("settings.json", "w", encoding="utf-8") as f:
+            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
                 json.dump(settings, f, ensure_ascii=False, indent=2)
             return {"status": "success"}
         except Exception as e:
@@ -585,8 +589,8 @@ class Api:
 
     def load_settings(self):
         try:
-            if os.path.exists("settings.json"):
-                with open("settings.json", "r", encoding="utf-8") as f:
+            if os.path.exists(SETTINGS_FILE):
+                with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                     settings = json.load(f)
                 return {"status": "success", "settings": settings}
             return {"status": "not_found"}
@@ -691,9 +695,8 @@ class Api:
         return {"status": "started"}
         
     def copy_to_clipboard(self, text):
-        import subprocess
         try:
-            subprocess.run(['clip.exe'], input=text.encode('utf-16le'), check=True)
+            platform_utils.copy_text(text)
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -752,7 +755,7 @@ def _resource_path(*parts):
 
 
 def _app_icon_path():
-    for name in ("icon.ico", "icon.png"):
+    for name in (("icon.ico", "icon.png") if sys.platform == "win32" else ("icon.png",)):
         p = _resource_path("ui", name)
         if os.path.exists(p):
             return p
@@ -772,9 +775,9 @@ def _set_windows_app_id():
 
 
 def _hold_ui_mutex():
-    """Lets the background worker's tray icon know that the window is already open."""
+    """Lets the background worker know that the window is already open."""
     if sys.platform != "win32":
-        return None
+        return platform_utils.hold_ui_lock()
     try:
         import ctypes
         return ctypes.windll.kernel32.CreateMutexW(None, False, "SEOZond.UI.Instance")
@@ -812,11 +815,13 @@ def start_app():
     window.events.closed += on_closed
     
     log_startup("Starting webview")
+    # macOS: native WebKit window (Dock icon comes from the .app bundle); elsewhere: Qt
+    gui = None if sys.platform == "darwin" else 'qt'
     try:
-        webview.start(gui='qt', private_mode=False, icon=icon_path)
+        webview.start(gui=gui, private_mode=False, icon=icon_path)
     except TypeError:
         # very old pywebview without the icon argument
-        webview.start(gui='qt', private_mode=False)
+        webview.start(gui=gui, private_mode=False)
     log_startup("Webview stopped")
 
 if __name__ == '__main__':

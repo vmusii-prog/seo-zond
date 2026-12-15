@@ -1,0 +1,96 @@
+# SEO ZOND - ready-to-use macOS builds (.dmg) for every version.
+#
+# How it runs: the GitLab project is push-mirrored to GitHub; a version tag (v1.1.0 ...) pushed to GitLab
+# arrives here and starts this workflow on an Apple Silicon Mac (M1-M4). The .dmg file is
+#   * attached to this run (Actions -> run -> Artifacts), and
+#   * uploaded to the GitLab Release of that version (needs the GITLAB_TOKEN secret).
+# Manual run without a tag (Actions -> macOS build -> Run workflow): artifacts only.
+#
+# Secrets (GitHub repo -> Settings -> Secrets and variables -> Actions):
+#   GITLAB_TOKEN          GitLab personal access token, scope "api"          (to publish to GitLab)
+#   optional, Apple Developer Program - app opens without any warning:
+#   MAC_CERT_P12          base64 of the "Developer ID Application" certificate exported as .p12
+#   MAC_CERT_PASSWORD     password of that .p12
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   for notarization (app-specific password from account.apple.com)
+name: macOS build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15          # Apple Silicon (M1-M4); Intel Macs are not supported
+            platform: mac-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      HAS_CERT: ${{ secrets.MAC_CERT_P12 != '' }}
+      HAS_GITLAB: ${{ secrets.GITLAB_TOKEN != '' }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Version check
+        id: ver
+        run: |
+          CODE_VER=$(grep -m1 '^VERSION = ' build_app.py | cut -d'"' -f2)
+          echo "version=$CODE_VER" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$CODE_VER" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION=$CODE_VER in build_app.py"
+            exit 1
+          fi
+          echo "Building SEO ZOND $CODE_VER on $(uname -m)"
+
+      - name: Import Developer ID certificate
+        if: env.HAS_CERT == 'true'
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/build.keychain-db"
+          KC_PW="$(uuidgen)"
+          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MAC_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          if [ -z "$IDENTITY" ]; then echo "::error::No 'Developer ID Application' identity in the certificate"; exit 1; fi
+          echo "MAC_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Build .app and .dmg
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: python build_app.py --ci
+
+      - name: Keep the .dmg with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEO-Zond-${{ steps.ver.outputs.version }}-${{ matrix.platform }}
+          path: dist_release/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to the GitLab Release
+        if: github.ref_type == 'tag' && env.HAS_GITLAB == 'true'
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          CI: "1"
+        run: |
+          DMG=$(ls dist_release/*.dmg | head -1)
+          .venv/bin/python release_gitlab.py "${{ steps.ver.outputs.version }}" --asset "$DMG" --platform "${{ matrix.platform }}"
