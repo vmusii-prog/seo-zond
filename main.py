@@ -464,18 +464,25 @@ class Api:
                     ca = self.chat_analyzer
                     ca.set_serpstat_config(serpstat_key, serpstat_region)
                     status = lambda m: on_chunk({"type": "status", "message": m})
-                    if custom_prompt and ca.messages:
-                        status("Відправляю запит до ШІ...")
-                        text = ca.send(custom_prompt, status)
-                    else:
-                        ca.reset()
-                        status("Генерую звіт...")
-                        prompt = build_analysis_prompt(data, prepare_data_summary(data))
-                        if not serpstat_key:
-                            prompt += "\n(Інструменти Serpstat зараз недоступні - аналізуй лише дані таблиці.)"
-                        if custom_prompt:
-                            prompt += "\n\nДодаткове запитання користувача: " + custom_prompt
-                        text = ca.send(prompt, status)
+                    try:
+                        if custom_prompt and getattr(ca, "analysis_done", False):
+                            status("Відправляю запит до ШІ...")
+                            text = ca.send(custom_prompt, status)
+                        else:
+                            ca.reset()
+                            status("Генерую звіт...")
+                            prompt = build_analysis_prompt(data, prepare_data_summary(data))
+                            if not serpstat_key:
+                                prompt += "\n(Інструменти Serpstat зараз недоступні - аналізуй лише дані таблиці.)"
+                            if custom_prompt:
+                                prompt += "\n\nДодаткове запитання користувача: " + custom_prompt
+                            text = ca.send(prompt, status)
+                            ca.analysis_done = True
+                    except Exception:
+                        # a failed first analysis must not leave a half-started chat behind
+                        if not getattr(ca, "analysis_done", False):
+                            ca.reset()
+                        raise
                     response = {"type": "complete", "content": text}
 
                 if self.window:

@@ -91,6 +91,9 @@ class GeminiAnalyzer:
             ] if self.serpstat_key else None
             
             self.model = genai.GenerativeModel(best_model_name, tools=tools)
+            self.model_name = best_model_name
+            self.chat = None            # new key / model -> next request starts a fresh analysis
+            self.analysis_done = False
         except Exception as e:
             print(f"Gemini init error: {e}")
 
@@ -182,8 +185,9 @@ class GeminiAnalyzer:
         if not self.model:
             raise Exception("API ключ Gemini не налаштовано. Будь ласка, вставте API ключ Gemini у розділі «Інтеграції» для створення аналізу після парсингу.")
 
-        # If it's a follow-up question and we have an active chat session
-        if custom_prompt and hasattr(self, 'chat') and self.chat is not None:
+        # A follow-up question only continues a chat whose first analysis succeeded;
+        # otherwise (no analysis yet / it failed) the question is added to a fresh full analysis.
+        if custom_prompt and getattr(self, 'chat', None) is not None and getattr(self, 'analysis_done', False):
             on_chunk_cb({"type": "status", "message": "Відправляю запит до ШІ..."})
             try:
                 response = self.chat.send_message(custom_prompt)
@@ -192,6 +196,7 @@ class GeminiAnalyzer:
                 raise Exception(f"Помилка Gemini API: {str(e)}")
 
         # Otherwise, start a new analysis
+        self.analysis_done = False
         self.chat = self.model.start_chat(history=[])
 
         # The fake progressive steps requested by user
@@ -213,6 +218,8 @@ class GeminiAnalyzer:
         summary = self._prepare_data_summary(data)
         
         base_prompt = build_analysis_prompt(data, summary)
+        if custom_prompt:
+            base_prompt += "\n\nДодаткове запитання користувача: " + custom_prompt
         
         try:
             response = self.chat.send_message(base_prompt)
@@ -276,8 +283,11 @@ class GeminiAnalyzer:
             if not final_text:
                 final_text = "Немає текстової відповіді від ШІ."
 
+            self.analysis_done = True
             return {"type": "complete", "content": final_text}
         except Exception as e:
+            self.chat = None
+            self.analysis_done = False
             raise Exception(f"Помилка Gemini API: {str(e)}")
 
     def _prepare_data_summary(self, data):
