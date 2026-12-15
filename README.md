@@ -20,18 +20,15 @@ Windows:
 
 Для розробника: як опублікувати нову версію — зібрати (`Build SEO Zond X.bat`), залити код (`Push … to GitLab.bat`), потім `Publish SEO Zond X on GitLab.bat` (скрипт `release_gitlab.py`: пакує зібрану програму без `settings.json`, завантажує в Package Registry і створює Release).
 
-## Готові збірки для Mac (автоматично, через GitHub Actions)
+## Готові збірки для Mac (автоматично, через Codemagic)
 
-Mac-версію можна зібрати лише на Mac, тому її збирають Mac-сервери GitHub Actions (для публічного репозиторію — безкоштовно, для приватного — у межах безкоштовних хвилин на місяць). Кожна нова версія (тег `v…`), залита на GitLab, сама збирається для Mac з чипом M1–M4, і файл `.dmg` з'являється в GitLab Release поруч із Windows-zip.
+Mac-версію можна зібрати лише на Mac, тому її збирає хмарний сервіс Codemagic (codemagic.io), підключений прямо до GitLab. Кожна нова версія (тег `v…`) збирається сама, і `.dmg` для Mac M1–M4 з'являється в GitLab Release поруч із Windows-zip. Налаштування — у `codemagic.yaml`.
 
-Одноразове налаштування:
-1. GitHub: створити порожній репозиторій `seo-zond` (можна приватний).
-2. GitHub → Settings → Developer settings → Fine-grained tokens → новий токен лише для цього репозиторію з правами **Contents: Read and write** і **Workflows: Read and write**.
-3. GitLab → проект → Settings → Repository → **Mirroring repositories**: URL `https://github.com/<логін>/seo-zond.git`, Direction **Push**, Password — токен з п. 2 → Mirror repository.
-4. GitLab → новий Personal Access Token зі scope **api**; GitHub → репозиторій → Settings → Secrets and variables → Actions → **New repository secret** `GITLAB_TOKEN`.
-5. Далі як завжди: Push … to GitLab.bat → через 15–25 хвилин dmg-файл буде в релізі. Хід збірки видно на GitHub → Actions.
+Одноразове налаштування: codemagic.io → увійти через GitLab → Add application → GitLab → seo-zond → конфігурація `codemagic.yaml`; Environment variables → група `gitlab` → змінна `GITLAB_TOKEN` (GitLab-токен зі scope api, Secure).
 
-Без підпису Apple колеги при першому запуску натискають «Все одно відкрити» в Системних параметрах → Конфіденційність і безпека. Щоб не було жодних попереджень — Apple Developer Program (99 $/рік) і секрети `MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` (див. `.github/workflows/mac-build.yml`): тоді збірка підписується і проходить нотаризацію автоматично.
+Запасний варіант — GitHub Actions (`.github/workflows/mac-build.yml`, лише ручний запуск у дзеркалі на GitHub).
+
+Без підпису Apple колеги при першому запуску натискають «Все одно відкрити» в Системних параметрах → Конфіденційність і безпека. Щоб не було жодних попереджень — Apple Developer Program (99 $/рік) і змінні `MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` у групі `gitlab`: тоді збірка підписується і проходить нотаризацію автоматично.
 
 ## Збірка для macOS вручну
 
@@ -44,10 +41,13 @@ Mac-версію можна зібрати лише на Mac, тому її зб
 Колегам, які отримали .dmg: перетягнути SEO Zond у «Програми», перший запуск — правою кнопкою → «Відкрити» (програма без підпису Apple).
 Налаштування і сканування на Mac: `~/Library/Application Support/SEO ZOND`.
 
+## Що нового у 1.1.1
+- Виправлено помилку «Gemini API: 400 … gemini-2.5-flash-preview-tts accepts … AUDIO» під час аналізу: програма автоматично обирала голосову (TTS) модель Gemini. Тепер вибирається лише текстова модель (gemini-2.5-flash, далі pro / 2.0), а модель, вказана вручну в Інтеграціях, завжди має пріоритет.
+
 ## Що нового у 1.1.0
 - Версія для macOS: нативне вікно (WebKit), іконка, фонове сканування (низький пріоритет, Mac не засинає, автопродовження після перезавантаження, сповіщення про завершення), копіювання, відкриття папок.
 - Скрипт збірки `build_mac.sh` (встановлює в «Програми» і робить .dmg для колег).
-- Автоматичні готові збірки для Mac з чипом M1–M4 через GitHub Actions з публікацією в GitLab Release; підтримка підпису Developer ID і нотаризації Apple.
+- Автоматичні готові збірки для Mac з чипом M1–M4 через Codemagic (запасний варіант — GitHub Actions) з публікацією в GitLab Release; підтримка підпису Developer ID і нотаризації Apple.
 - Реліз на GitLab тепер має окремі файли для Windows і Mac з постійними посиланнями на останню версію.
 - Для Windows нічого не змінилось.
 

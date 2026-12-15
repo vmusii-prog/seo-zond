@@ -4,7 +4,7 @@
 # arrives here and starts this workflow on an Apple Silicon Mac (M1-M4). The .dmg file is
 #   * attached to this run (Actions -> run -> Artifacts), and
 #   * uploaded to the GitLab Release of that version (needs the GITLAB_TOKEN secret).
-# Manual run without a tag (Actions -> macOS build -> Run workflow): artifacts only.
+# Manual run (Actions -> macOS build -> Run workflow): pick the runner; tick "publish" to upload to GitLab.
 #
 # Secrets (GitHub repo -> Settings -> Secrets and variables -> Actions):
 #   GITLAB_TOKEN          GitLab personal access token, scope "api"          (to publish to GitLab)
@@ -14,10 +14,19 @@
 #   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   for notarization (app-specific password from account.apple.com)
 name: macOS build
 
+# Main macOS builds now run on Codemagic (codemagic.yaml); this workflow is manual-only as a backup.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner (macos-15-intel = Intel build, runs on M1-M4 via Rosetta when Apple Silicon runners are busy)"
+        type: choice
+        options: [macos-14, macos-15, macos-latest, macos-26, macos-15-intel]
+        default: macos-14
+      publish:
+        description: "Publish the .dmg to the GitLab Release of this version"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -25,9 +34,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-15          # Apple Silicon (M1-M4); Intel Macs are not supported
-            platform: mac-arm64
-    runs-on: ${{ matrix.runner }}
+          - platform: mac-arm64      # Apple Silicon (M1-M4); Intel Macs are not supported
+    # macos-14 usually has the shortest queue; a manual run can pick another image
+    runs-on: ${{ inputs.runner || 'macos-14' }}
     timeout-minutes: 75
     env:
       HAS_CERT: ${{ secrets.MAC_CERT_P12 != '' }}
@@ -87,7 +96,7 @@ jobs:
           retention-days: 30
 
       - name: Publish to the GitLab Release
-        if: github.ref_type == 'tag' && env.HAS_GITLAB == 'true'
+        if: (github.ref_type == 'tag' || inputs.publish) && env.HAS_GITLAB == 'true'
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           CI: "1"

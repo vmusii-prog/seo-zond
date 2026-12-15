@@ -37,6 +37,34 @@ def build_analysis_prompt(data, summary):
     """
 
 
+
+_GEMINI_SKIP = ("tts", "audio", "image", "live", "embedding", "aqa", "vision", "robotics", "computer-use",
+                "learnlm", "gemma", "thinking", "nano", "veo", "imagen")
+_GEMINI_PREFER = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-pro-latest",
+                  "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro")
+
+
+def pick_gemini_model(user_model=None):
+    """Text model for analysis. The user's choice wins; otherwise a plain text model from the account's list
+    (never a TTS / image / audio / live variant - those reject text output, e.g. gemini-2.5-flash-preview-tts)."""
+    if user_model and str(user_model).strip():
+        return str(user_model).strip()
+    try:
+        names = [m.name.split("/", 1)[-1] for m in genai.list_models()
+                 if "generateContent" in getattr(m, "supported_generation_methods", [])]
+    except Exception:
+        return "gemini-2.5-flash"
+    usable = [n for n in names if n.startswith("gemini") and not any(k in n.lower() for k in _GEMINI_SKIP)]
+    for want in _GEMINI_PREFER:
+        if want in usable:
+            return want
+    for want in _GEMINI_PREFER:            # e.g. gemini-2.5-flash-001 / -preview-09-2025
+        for n in usable:
+            if n.startswith(want):
+                return n
+    return usable[0] if usable else "gemini-2.5-flash"
+
+
 class GeminiAnalyzer:
     def __init__(self):
         # User provided key
@@ -44,26 +72,12 @@ class GeminiAnalyzer:
         self.serpstat_key = ""
         self.serpstat_region = "g_ua"
         self.model = None
+        self.user_model = ""
 
     def _init_model(self):
         try:
             genai.configure(api_key=self.api_key)
-            best_model_name = 'gemini-1.5-flash' # fallback
-            try:
-                models = [m for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-                for m in models:
-                    # Prefer newest flash or pro models
-                    if 'gemini-2.5-flash' in m.name:
-                        best_model_name = m.name
-                        break
-                    elif 'gemini-2.0-flash' in m.name:
-                        best_model_name = m.name
-                    elif 'gemini-1.5-pro' in m.name and '2.0' not in best_model_name:
-                        best_model_name = m.name
-                if models and best_model_name == 'gemini-1.5-flash' and not any('1.5' in m.name for m in models):
-                    best_model_name = models[0].name
-            except Exception as e:
-                print(f"Failed to list models: {e}")
+            best_model_name = pick_gemini_model(self.user_model)
             
             # Include tools if serpstat key is available
             # Include tools if serpstat key is available
@@ -84,6 +98,13 @@ class GeminiAnalyzer:
         if api_key and api_key != self.api_key:
             self.api_key = api_key
             self._init_model()
+
+    def set_model(self, model):
+        model = (model or "").strip()
+        if model != self.user_model:
+            self.user_model = model
+            if self.api_key:
+                self._init_model()
 
     def set_serpstat_config(self, serpstat_key, serpstat_region):
         if serpstat_key != self.serpstat_key or serpstat_region != self.serpstat_region:
@@ -396,21 +417,7 @@ def auto_detect_xpaths(url, api_key, settings=None, provider="gemini", model=Non
         else:
             genai.configure(api_key=api_key)
         
-            best_model_name = 'gemini-2.5-flash'
-            try:
-                models = [m for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-                for m in models:
-                    if 'gemini-2.5-flash' in m.name:
-                        best_model_name = m.name
-                        break
-                    elif 'gemini-2.0-flash' in m.name:
-                        best_model_name = m.name
-                    elif 'gemini-1.5-pro' in m.name and '2.0' not in best_model_name:
-                        best_model_name = m.name
-                if models and best_model_name == 'gemini-2.5-flash' and not any('2.5' in m.name for m in models):
-                    best_model_name = models[0].name
-            except Exception as e:
-                pass
+            best_model_name = pick_gemini_model(model)
             
             model = genai.GenerativeModel(best_model_name)
         

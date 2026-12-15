@@ -449,6 +449,7 @@ class Api:
                     if self.analyzer is None:
                         from gemini_api import GeminiAnalyzer
                         self.analyzer = GeminiAnalyzer()
+                    self.analyzer.set_model(model)
                     if api_key:
                         self.analyzer.set_api_key(api_key)
                     self.analyzer.set_serpstat_config(serpstat_key, serpstat_region)
