@@ -1035,7 +1035,8 @@ class Crawler:
                 result["external_urls"] = external_urls
                         
             # Page text for semantic similarity (embeddings), stored compressed in the crawl file
-            if self.store and self.collect_text:
+            # (not for redirects / errors: that text belongs to another URL and would show up as a fake duplicate)
+            if self.store and self.collect_text and response.status_code == 200 and not response.history:
                 try:
                     text = self._main_text(soup)
                     if text:

@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.0.9"
+VERSION = "1.0.10"
 SRC = Path(__file__).resolve().parent
 TARGET = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop" / "SEO Zond"
 VENV = SRC / ".venv"

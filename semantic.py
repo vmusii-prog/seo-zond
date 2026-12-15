@@ -114,6 +114,62 @@ def section_of(url):
     return _re.sub(r"[-_]+", " ", words) or "/"
 
 
+# ------------------------------------------------------------------ which pages take part
+
+def _norm_url(u):
+    """For comparing a page URL with its canonical: no fragment, no trailing slash, case-insensitive host."""
+    from urllib.parse import urlsplit
+    try:
+        sp = urlsplit(str(u).strip())
+    except Exception:
+        return str(u)
+    path = sp.path.rstrip("/") or ""
+    return f"{sp.scheme.lower()}://{sp.netloc.lower()}{path}" + (f"?{sp.query}" if sp.query else "")
+
+
+def skip_reason(r, indexable_only=True):
+    """Why a page must not take part in the similarity analysis (None = it takes part).
+    A redirected URL has no content of its own: the crawler got the target page's title and text,
+    so comparing it would always produce a fake duplicate of the target."""
+    from urllib.parse import urljoin
+    red = str(r.get("redirect") or "").strip()
+    if red and red != "-":
+        return "redirect", f"редирект → {red}"
+    st = str(r.get("status", "")).strip()
+    if st != "200":
+        if st in ("", "-"):
+            return "status", "сторінку не завантажено"
+        return "status", f"статус {st}"
+    if indexable_only:
+        if str(r.get("noindex", "")).strip() == "Так":
+            return "noindex", "noindex"
+        can = str(r.get("canonical") or "").strip()
+        if can and can != "-":
+            full = urljoin(str(r.get("url", "")), can)
+            if _norm_url(full) != _norm_url(r.get("url", "")):
+                return "canonical", f"canonical → {full}"
+    return None
+
+
+SKIP_LABELS = {"redirect": "редиректи", "status": "не 200", "noindex": "noindex", "canonical": "canonical на іншу сторінку"}
+
+
+def split_rows(rows, settings):
+    """-> (rows_by_url of pages that take part, {url: (kind, reason)} of skipped pages)"""
+    indexable_only = settings.get("semIndexableOnly", True) is not False
+    ok, skipped = {}, {}
+    for r in rows:
+        u = r.get("url")
+        if not u:
+            continue
+        why = skip_reason(r, indexable_only)
+        if why:
+            skipped[u] = why
+        else:
+            ok[u] = r
+    return ok, skipped
+
+
 def load_vectors(store, settings, rows_by_url, progress=None, stop=None):
     """Embeds all pages that have text (using the cache). -> (urls, matrix[N,D] normalized)"""
     provider, model, key, ollama_url = embed_config(settings)
@@ -134,6 +190,9 @@ def load_vectors(store, settings, rows_by_url, progress=None, stop=None):
             if ctx == "section":
                 value = f"{section_of(url)} | {value}"
             items.append((url, value))
+    if not items and rows_by_url and store.content_count():
+        raise SemanticError("Немає сторінок для аналізу: у всіх сторінок з текстом є редирект, помилка, noindex "
+                            "або canonical на іншу сторінку. Можна вимкнути «Лише індексовані сторінки» (Інтеграції → Семантика).")
     if not items:
         raise SemanticError("У цьому скануванні немає збереженого тексту сторінок. Увімкніть «Збирати текст сторінок» "
                             "(Інтеграції → Семантика) і проскануйте сайт ще раз.")
@@ -167,7 +226,7 @@ def analyze(store, settings, rows, progress=None, stop=None):
     """Two stages: embeddings find candidates, difference analysis (+ optional AI intent judge) decides.
     -> {url: {...columns}}, summary"""
     import semdiff
-    rows_by_url = {r.get("url"): r for r in rows if r.get("url")}
+    rows_by_url, skipped = split_rows(rows, settings)
     urls, X = load_vectors(store, settings, rows_by_url, progress, stop)
     n = len(urls)
     thr = float(settings.get("semThreshold", 0.95))
@@ -290,7 +349,14 @@ def analyze(store, settings, rows, progress=None, stop=None):
             "semRelevance": round(float(relevance[i]), 4),
             "semFlag": " · ".join(flag),
         }
-    summary = {"pages": n, "similar": counts["dup"], "narrow": counts["narrow"], "variants": counts["variants"], "topic": counts["topic"],
+    # pages left out (redirects, errors, noindex, canonicalised): clear any result of an earlier run and say why
+    skip_counts = {}
+    for u, (kind, why) in skipped.items():
+        skip_counts[kind] = skip_counts.get(kind, 0) + 1
+        out[u] = {"semSimilarUrl": "-", "semSimilarTitle": "", "semSimilarity": "", "semVerdict": "",
+                  "semReason": f"Не аналізувалась: {why}", "semSimilarCount": "", "semRelevance": "", "semFlag": ""}
+    summary = {"pages": n, "skipped": len(skipped),
+               "skippedBy": {SKIP_LABELS[k]: v for k, v in skip_counts.items()}, "similar": counts["dup"], "narrow": counts["narrow"], "variants": counts["variants"], "topic": counts["topic"],
                "low": counts["low"], "judged": judged, "threshold": thr, "lowThreshold": round(low_thr, 4),
                "model": embed_config(settings)[1]}
     return out, summary
@@ -298,7 +364,7 @@ def analyze(store, settings, rows, progress=None, stop=None):
 
 def similar_to(store, settings, rows, url, limit=50):
     import semdiff
-    rows_by_url = {r.get("url"): r for r in rows if r.get("url")}
+    rows_by_url, _skipped = split_rows(rows, settings)
     urls, X = load_vectors(store, settings, rows_by_url)
     if url not in urls:
         return []
@@ -339,7 +405,7 @@ def compare(store, settings, rows, url_a, url_b):
             texts[u] = (title, text)
     score = None
     try:
-        urls, X = load_vectors(store, settings, rows_by_url)
+        urls, X = load_vectors(store, settings, split_rows(rows, settings)[0])
         ia, ib = urls.index(url_a), urls.index(url_b)
         score = round(float(X[ia] @ X[ib]), 4)
     except Exception:
@@ -367,7 +433,7 @@ def compare(store, settings, rows, url_a, url_b):
 
 def search(store, settings, rows, query, limit=50):
     provider, model, key, ollama_url = embed_config(settings)
-    rows_by_url = {r.get("url"): r for r in rows if r.get("url")}
+    rows_by_url, _skipped = split_rows(rows, settings)
     urls, X = load_vectors(store, settings, rows_by_url)
     q = np.asarray(embed_texts([query], provider, model, key, ollama_url)[0], dtype=np.float32)
     q /= (np.linalg.norm(q) or 1)
@@ -378,7 +444,7 @@ def search(store, settings, rows, query, limit=50):
 
 def cluster_map(store, settings, rows, max_points=4000, k=None):
     """2D map: PCA projection + k-means clusters (computed in the full embedding space)."""
-    rows_by_url = {r.get("url"): r for r in rows if r.get("url")}
+    rows_by_url, _skipped = split_rows(rows, settings)
     urls, X = load_vectors(store, settings, rows_by_url)
     n = len(urls)
     rng = np.random.default_rng(42)

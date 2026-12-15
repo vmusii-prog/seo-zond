@@ -211,7 +211,9 @@ class Api:
         rows = []
         for batch in store.iter_results():
             for r in batch:
-                rows.append({"url": r.get("url"), "lang": r.get("lang", ""), "title": r.get("title", ""), "h1": r.get("h1", "")})
+                rows.append({"url": r.get("url"), "lang": r.get("lang", ""), "title": r.get("title", ""), "h1": r.get("h1", ""),
+                             "status": r.get("status", ""), "redirect": r.get("redirect", "-"),
+                             "noindex": r.get("noindex", ""), "canonical": r.get("canonical", "-")})
         return rows
 
     def semantic_analyze(self, crawl_id, settings):

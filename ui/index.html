@@ -492,7 +492,7 @@
                         <span x-text="f.l"></span><span x-show="f.v" class="ml-1 text-gray-400" x-text="'(' + semCount(f.v) + ')'"></span>
                     </button>
                 </template>
-                <span class="text-gray-400 ml-2" x-show="semSummary" x-text="semSummary ? ('поріг схожості ' + semSummary.threshold + ' · релевантність < ' + semSummary.lowThreshold + ' · ' + semSummary.model) : ''"></span>
+                <span class="text-gray-400 ml-2" x-show="semSummary" x-text="semSummary ? ('проаналізовано ' + semSummary.pages + (semSummary.skipped ? ' (пропущено ' + semSummary.skipped + ')' : '') + ' · поріг схожості ' + semSummary.threshold + ' · релевантність < ' + semSummary.lowThreshold + ' · ' + semSummary.model) : ''"></span>
             </div>
 
             <!-- Data Table -->
@@ -1068,6 +1068,9 @@
                             <label class="flex items-center gap-2 mt-5 cursor-pointer col-span-2">
                                 <input type="checkbox" x-model="settings.semSameLanguage" @change="persistSettings()"> Порівнювати лише сторінки однієї мови (uk з uk, ru з ru)
                             </label>
+                            <label class="flex items-start gap-2 cursor-pointer col-span-2">
+                                <input type="checkbox" class="mt-0.5" x-model="settings.semIndexableOnly" @change="persistSettings()"> <span>Аналізувати лише індексовані сторінки <span class="text-gray-500">— пропускати noindex і сторінки, у яких canonical веде на іншу адресу. Редиректи та сторінки з помилкою (не 200) пропускаються завжди: їхній вміст належить іншій сторінці.</span></span>
+                            </label>
                             <label class="col-span-2">Контекст для ембедингів
                                 <select x-model="settings.semContext" @change="persistSettings()" class="input-box w-full mt-1">
                                     <option value="none">Без контексту</option>
@@ -1122,6 +1125,7 @@
                                 · поріг <b x-text="settings.semThreshold || 0.95"></b>
                                 · <span x-text="(settings.embedSource || 'text') === 'title' ? 'за title' : 'за текстом сторінки'"></span>
                                 <span x-show="settings.semSameLanguage !== false"> · в межах однієї мови</span>
+                                <span x-show="settings.semIndexableOnly !== false"> · лише індексовані</span>
                                 <span x-show="settings.semContext === 'section'"> · з розділом сайту</span></span>
                             <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('integrations')">Змінити</a>
                         </div>
@@ -1145,6 +1149,7 @@
                             <button @click="semFilter = 'topic'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-gray-600" x-text="semSummary && semSummary.topic"></div><div class="text-[11px] text-gray-500">лише схожа тема</div></button>
                             <button @click="semFilter = 'low'; activeSettings = null" class="rounded border border-gray-200 p-2 text-center hover:bg-gray-50"><div class="text-xl font-bold text-orange-600" x-text="semSummary && semSummary.low"></div><div class="text-[11px] text-gray-500">низька релевантність</div></button>
                         </div>
+                        <p x-show="semSummary && semSummary.skipped && !semRunning" class="text-[11px] text-gray-500 mt-2" x-text="semSkippedText()"></p>
                         <p x-show="semSummary && semSummary.judged && !semRunning" class="text-[11px] text-gray-500 mt-2" x-text="semSummary ? ('ШІ перевірив пар: ' + semSummary.judged) : ''"></p>
                     </div>
 
@@ -1313,7 +1318,7 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
-                appVersion: '1.0.9',
+                appVersion: '1.0.10',
                 currentCrawlId: null,
                 _syncPause: false,
                 semFilter: '',
@@ -1409,6 +1414,7 @@
                     semThreshold: 0.95,
                     semLowThreshold: 'auto',
                     semSameLanguage: true,
+                    semIndexableOnly: true,
                     semContext: 'none',
                     semJudge: false,
                     semJudgeMax: 200,
@@ -1916,6 +1922,12 @@
                     }
                 },
                 
+                semSkippedText() {
+                    const s = this.semSummary;
+                    if (!s || !s.skipped) return '';
+                    const by = Object.entries(s.skippedBy || {}).map(([k, v]) => k + ': ' + v).join(', ');
+                    return 'Проаналізовано сторінок: ' + s.pages + '. Не брали участі: ' + s.skipped + (by ? ' (' + by + ')' : '') + ' — причина в колонці «Чому».';
+                },
                 triggerGemini() {
                     if(this.results.length === 0) return;
                     if(!this.settings.geminiEnabled) {
