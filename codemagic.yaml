@@ -1,0 +1,55 @@
+# SEO ZOND - ready-to-use macOS build (.dmg for Mac M1-M4) on Codemagic, straight from GitLab.
+#
+# Runs when a version tag (v1.1.0 ...) is pushed to GitLab, or by hand (Codemagic -> Start new build).
+# The .dmg is kept with the build (Artifacts) and uploaded to the GitLab Release of that version.
+#
+# Codemagic -> app -> Environment variables -> group "gitlab":
+#   GITLAB_TOKEN   GitLab personal access token, scope "api"   (mark as Secure)
+# Optional, Apple Developer Program (no warning on first launch): add to the same group
+#   MAC_CERT_P12 (base64 of the Developer ID .p12), MAC_CERT_PASSWORD, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
+workflows:
+  seo-zond-mac:
+    name: SEO Zond macOS (M1-M4)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+        - gitlab
+      vars:
+        PYTHONIOENCODING: utf-8
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+    scripts:
+      - name: Developer ID certificate (optional)
+        script: |
+          if [ -z "$MAC_CERT_P12" ]; then echo "No certificate - ad-hoc signing"; exit 0; fi
+          KC="$HOME/build.keychain-db"; KC_PW="$(uuidgen)"
+          echo "$MAC_CERT_P12" | base64 --decode > "$HOME/cert.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$HOME/cert.p12" -P "$MAC_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          echo "MAC_SIGN_IDENTITY=$IDENTITY" >> "$CM_ENV"
+          rm -f "$HOME/cert.p12"
+      - name: Build .app and .dmg
+        script: |
+          VERSION=$(grep -m1 '^VERSION = ' build_app.py | cut -d'"' -f2)
+          if [ -n "$CM_TAG" ] && [ "${CM_TAG#v}" != "$VERSION" ]; then
+            echo "Tag $CM_TAG does not match VERSION=$VERSION in build_app.py"; exit 1
+          fi
+          bash build_mac.sh --ci
+      - name: Publish to the GitLab Release
+        script: |
+          VERSION=$(grep -m1 '^VERSION = ' build_app.py | cut -d'"' -f2)
+          if [ -z "$GITLAB_TOKEN" ]; then echo "GITLAB_TOKEN is not set - skipping publish"; exit 0; fi
+          DMG=$(ls dist_release/*.dmg | head -1)
+          CI=1 .venv/bin/python release_gitlab.py "$VERSION" --asset "$DMG" --platform mac-arm64
+    artifacts:
+      - dist_release/*.dmg
