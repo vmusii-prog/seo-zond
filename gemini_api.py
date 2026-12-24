@@ -6,14 +6,16 @@ def build_analysis_prompt(data, summary):
     Ти виступаєш у ролі досвідченого SEO-спеціаліста. Твоє завдання проаналізувати результати парсингу веб-сайту.
     
     Ось зведені дані про проскановані сторінки:
-    Всього сторінок: {len(data)}
+    Всього адрес: {data.get("total", len(data.get("rows", []))) if isinstance(data, dict) else len(data)}
     
     Важливий контекст щодо структури даних:
     - Дані отримані з кастомного парсера, а не зі стандартних HTML-тегів.
-    - Колонка 'Мова' (language) — це наша внутрішня класифікація по наявності мовного префіксу в URL (наприклад, /uk/), це НЕ тег hreflang. Не пиши про помилки hreflang на основі цього поля.
+    - Колонка 'Мова' (language) — це наша внутрішня класифікація по наявності мовного префіксу в URL (наприклад, /uk/), це НЕ тег hreflang. Справжні теги hreflang — у полі hreflang і в перевірках «Hreflang».
     - Колонка 'Тип' (type) — це розпізнаний тип сторінки за її URL (категорія, товар, бренд, тег), це не HTML-мікророзмітка чи OpenGraph.
     - Колонка 'NoIndex' (noindex) — чи присутній мета тег robots noindex на сторінці (1 - так, 0 - ні).
     - 'Редирект' (redirect) — фінальний URL після перенаправлення, якщо статус-код був 3xx.
+    - Розділ «Перевірки» — готові підсумки програми по ВСІХ сторінках сканування (кількість, відсоток, важливість і приклади адрес): коди відповіді, ланцюжки редиректів, індексація з причинами, Title / Description / H1 (відсутні, дублі, довжина), canonical, hreflang, клікова глибина, вхідні посилання, sitemap, сироти. Спирайся насамперед на них — вони точніші за вибірку рядків.
+    - Вибірка рядків — лише частина сторінок для прикладів, не роби з неї висновків про кількість.
     
     Дані таблиці:
     {summary}
@@ -31,7 +33,7 @@ def build_analysis_prompt(data, summary):
     
     Проаналізуй дані з таблиці (і дані Serpstat, якщо ти їх отримаєш через функції), знайди критичні помилки (наприклад, масові 403, 404 помилки, редиректи, відсутність H1 або Title) та дай конкретні рекомендації. 
     Якщо ти використовував дані Serpstat, зроби окремий розділ у звіті і розкажи про них.
-    Не вигадуй проблеми з hreflang або розміткою типів, спирайся лише на наявні дані.
+    Не вигадуй проблем, яких немає в даних; спирайся лише на наявні дані.
     ОБОВ'ЯЗКОВО використовуй красиве Markdown форматування (заголовки, списки).
     Відповідай українською мовою.
     """
@@ -305,7 +307,36 @@ class GeminiAnalyzer:
         else:
             return str(data)
 
+AI_SAMPLE_ROWS = 120
+
+
+def _cut(v, n=110):
+    v = "" if v is None else str(v)
+    v = " ".join(v.split())
+    return v if len(v) <= n else v[:n] + "…"
+
+
 def prepare_data_summary(data):
+    """data: rows (old way) or {"overview": ..., "rows": [...], "total": N} from the window (1.2.1+)."""
+    if isinstance(data, dict):
+        out = []
+        ov = data.get("overview") or {}
+        if ov:
+            out.append(f"Сканування: {ov.get('total', 0)} адрес, {ov.get('pages', 0)} відповідають 2xx, "
+                       f"індексується {ov.get('indexable', 0)}. Режим: {data.get('mode', '')}. Старт: {data.get('start', '')}.")
+            out.append("\nПеревірки (по всіх сторінках):")
+            for c in ov.get("checks", []):
+                ex = "; ".join(_cut(e, 160) for e in c.get("examples", []))
+                out.append(f"- [{c.get('sev')}] {c.get('group')} / {c.get('label')}: {c.get('count')} ({c.get('pct')}%)"
+                           + (f" — приклади: {ex}" if ex else ""))
+        rows = data.get("rows") or []
+        if rows:
+            cols = data.get("columns") or list(rows[0].keys())
+            out.append(f"\nВибірка рядків ({len(rows)} з {data.get('total', len(rows))}), TSV:")
+            out.append("\t".join(cols))
+            for r in rows[:AI_SAMPLE_ROWS]:
+                out.append("\t".join(_cut(r.get(c)) for c in cols))
+        return "\n".join(out)
     if len(data) > 50:
         status_codes = {}
         for row in data:

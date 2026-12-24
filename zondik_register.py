@@ -45,8 +45,8 @@ def host_path():
         if IS_WIN:
             p = os.path.join(_app_folder(), "zondik_host.exe")
         elif IS_MAC:
-            # SEO Zond.app/Contents/MacOS/SEO_ZOND -> SEO Zond.app/Contents/Helpers/zondik_host/zondik_host
-            p = os.path.join(os.path.dirname(_app_folder()), "Helpers", "zondik_host", "zondik_host")
+            # SEO Zond.app/Contents/MacOS/SEO_ZOND -> SEO Zond.app/Contents/MacOS/zondik_host
+            p = os.path.join(_app_folder(), "zondik_host")
         else:
             p = os.path.join(_app_folder(), "zondik_host")
         return p if os.path.exists(p) else None

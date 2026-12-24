@@ -1,8 +1,8 @@
 """
 Link graph for SEO ZOND (1.2).
 
-  * extract_links()   every <a href> of a page with anchor, kind (text / image), zone (menu, breadcrumbs,
-                      text, footer), rel flags and how many identical links the page has;
+  * extract_links()   every <a href> of a page with anchor, kind (text / image), zone (top / middle / bottom
+                      third of the page), rel flags and how many identical links the page has;
   * classify_error()  timeout / dns / ssl / connection / redirect_loop for requests that got no answer;
   * RobotsRules       Google-style robots.txt matching (* and $ wildcards, longest rule wins, Allow on a tie);
   * LinkChecker       response codes of link targets the crawler did not fetch (external, outside Include,
@@ -32,12 +32,9 @@ UNVERIFIABLE = {401, 403, 429, 999}     # external sites that refuse robots: "co
 ANCHOR_MAX = 200
 SKIP_SCHEMES = ("javascript:", "mailto:", "tel:", "data:", "#", "sms:", "skype:", "viber:", "tg:", "whatsapp:")
 
-ZONE_TEXT, ZONE_MENU, ZONE_BREAD, ZONE_FOOTER = 0, 1, 2, 3
+ZONE_TOP, ZONE_MIDDLE, ZONE_BOTTOM = 4, 5, 6
 KIND_TEXT, KIND_IMAGE, KIND_REDIRECT = 0, 1, 2
 
-_BREAD_RE = re.compile(r"bread|crumb", re.I)
-_FOOT_RE = re.compile(r"footer|подвал|підвал", re.I)
-_MENU_RE = re.compile(r"(^|[\s_-])(nav|navbar|navigation|menu|header|topbar|sidebar-menu|catalog-menu|mega-?menu)($|[\s_-])", re.I)
 
 
 def normalize(url):
@@ -52,6 +49,30 @@ def normalize(url):
     return urlunparse((p.scheme.lower(), p.netloc.lower(), p.path or "/", p.params, p.query, ""))
 
 
+# second-level names under which sites are registered (site.com.ua, site.co.uk ...)
+_SLD = {"com", "net", "org", "gov", "edu", "co", "in", "biz", "info", "ltd", "kiev", "kyiv", "lviv", "od",
+        "dp", "kh", "zp", "dn", "lg", "cn", "ck", "zt", "te", "if", "lt", "pl", "ac", "me", "nom", "mil"}
+
+
+def root_domain(host):
+    """shop.site.com.ua -> site.com.ua; www.site.ua -> site.ua. IPs and one-label hosts stay as they are."""
+    host = bare_host(host)
+    parts = host.split(".")
+    if len(parts) <= 2 or host.replace(".", "").isdigit():
+        return host
+    if len(parts[-1]) == 2 and parts[-2] in _SLD:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def host_in(host, domains, subdomains=False):
+    """Is host one of domains (www ignored); with subdomains=True also any subdomain of them."""
+    h = bare_host(host)
+    if h in domains:
+        return True
+    return subdomains and any(h.endswith("." + d) for d in domains)
+
+
 def bare_host(netloc):
     netloc = (netloc or "").lower().split(":")[0]
     return netloc[4:] if netloc.startswith("www.") else netloc
@@ -59,25 +80,13 @@ def bare_host(netloc):
 
 # ------------------------------------------------------------------ link extraction
 
-def _zone_of(a):
-    """Walk up the tree: breadcrumbs > footer > menu, otherwise text."""
-    zone = ZONE_TEXT
-    depth = 0
-    for el in a.iterancestors():
-        depth += 1
-        if depth > 25:
-            break
-        tag = el.tag if isinstance(el.tag, str) else ""
-        attrs = " ".join(filter(None, (el.get("class"), el.get("id"), el.get("aria-label"), el.get("itemtype"))))
-        role = (el.get("role") or "").lower()
-        if _BREAD_RE.search(attrs):
-            return ZONE_BREAD
-        if tag == "footer" or role == "contentinfo" or _FOOT_RE.search(attrs):
-            return ZONE_FOOTER
-        if zone == ZONE_TEXT and (tag in ("nav", "header") or role in ("navigation", "banner", "menubar", "menu")
-                                  or _MENU_RE.search(attrs)):
-            zone = ZONE_MENU          # keep looking: a footer <nav> is still the footer
-    return zone
+def _third(i, n):
+    """Zone = which third of the page the link is in, by its place among all links of the page.
+    Class names (menu, footer ...) are not used: on real sites they mislead (a "footer" class on a wrapper)."""
+    if n <= 0:
+        return ZONE_MIDDLE
+    p = i / n
+    return ZONE_TOP if p < 1 / 3 else (ZONE_MIDDLE if p < 2 / 3 else ZONE_BOTTOM)
 
 
 def extract_links(html, base_url):
@@ -101,8 +110,7 @@ def extract_links(html, base_url):
     if b is not None:
         base = urljoin(base_url, (b.get("href") or "").strip())
 
-    merged = {}
-    order = []
+    found = []
     follow = []
     for a in doc.iter("a"):
         href = (a.get("href") or "").strip()
@@ -128,7 +136,13 @@ def extract_links(html, base_url):
         rel = 0
         for tok in (a.get("rel") or "").lower().split():
             rel |= {"nofollow": REL_NOFOLLOW, "sponsored": REL_SPONSORED, "ugc": REL_UGC}.get(tok, 0)
-        key = (dst, kind, _zone_of(a), rel, text[:ANCHOR_MAX])
+        found.append((dst, kind, rel, text[:ANCHOR_MAX]))
+
+    merged = {}
+    order = []
+    n = len(found)
+    for i, (dst, kind, rel, text) in enumerate(found):
+        key = (dst, kind, _third(i, n), rel, text)
         if key in merged:
             merged[key] += 1
         else:
@@ -261,10 +275,11 @@ def robots_token(bot_type):
 class LinkChecker:
     """Codes of URLs nobody fetched. internal_session: the crawl session (its UA + domain-bound cookies)."""
 
-    def __init__(self, internal_session, base_domains, check_external=True, workers=8, per_host=2,
+    def __init__(self, internal_session, base_domains, check_external=True, workers=8, per_host=2, subdomains=False,
                  proxy=None, stop=lambda: False, progress=None, limit=50000):
         self.internal = internal_session
         self.base_domains = set(base_domains)
+        self.subdomains = subdomains
         self.check_external = check_external
         self.workers = max(1, workers)
         self.per_host = per_host
@@ -283,7 +298,7 @@ class LinkChecker:
         self._host_lock = threading.Lock()
 
     def is_internal(self, url):
-        return bare_host(urlparse(url).netloc) in self.base_domains
+        return host_in(urlparse(url).netloc, self.base_domains, self.subdomains)
 
     def _sem(self, host):
         with self._host_lock:
@@ -567,7 +582,7 @@ def inlinks(con, url_id, offset=0, limit=200):
         "SELECT s.url, l.anchor, l.kind, l.zone, l.rel, l.count FROM links l JOIN link_urls s ON s.id = l.src "
         "WHERE l.dst = ? AND l.src <> l.dst AND l.kind <> 2 ORDER BY s.url LIMIT ? OFFSET ?", (url_id, limit, offset)).fetchall()
     total = con.execute("SELECT COUNT(*) FROM links WHERE dst = ? AND src <> dst AND kind <> 2", (url_id,)).fetchone()[0]
-    items = [{"from": u, "anchor": a or "", "kind": "image" if k == 1 else "text", "zone": LINK_ZONE_UA.get(z, "Текст"),
+    items = [{"from": u, "anchor": a or "", "kind": "image" if k == 1 else "text", "zone": LINK_ZONE_UA.get(z, "—"),
               "rel": rel_text(r or 0), "count": c} for u, a, k, z, r, c in rows]
     return items, total
 
@@ -577,7 +592,7 @@ def outlinks(con, url_id, limit=5000):
         "SELECT d.url, l.anchor, l.kind, l.zone, l.rel, l.count, i.code, i.final, i.final_url, i.unverified, i.error, i.external "
         "FROM links l JOIN link_urls d ON d.id = l.dst LEFT JOIN url_info i ON i.id = l.dst "
         "WHERE l.src = ? AND l.kind <> 2 LIMIT ?", (url_id, limit)).fetchall()
-    return [{"to": u, "anchor": a or "", "kind": "image" if k == 1 else "text", "zone": LINK_ZONE_UA.get(z, "Текст"),
+    return [{"to": u, "anchor": a or "", "kind": "image" if k == 1 else "text", "zone": LINK_ZONE_UA.get(z, "—"),
              "rel": rel_text(r or 0), "count": c, "code": code, "final": final, "final_url": fu,
              "unverified": bool(unv), "error": err, "external": bool(ext),
              "label": code_label(code, final, unv, err) if (code is not None or err) else "не перевірено"}
@@ -591,7 +606,7 @@ def iter_all_links(con):
         "FROM links l JOIN link_urls s ON s.id = l.src JOIN link_urls d ON d.id = l.dst "
         "LEFT JOIN url_info i ON i.id = l.dst WHERE l.kind <> 2")
     for src, dst, anchor, zone, rel, kind, count, code, final, unv, err in cur:
-        yield {"Звідки": src, "Куди": dst, "Анкор": anchor or "", "Зона": LINK_ZONE_UA.get(zone, "Текст"),
+        yield {"Звідки": src, "Куди": dst, "Анкор": anchor or "", "Зона": LINK_ZONE_UA.get(zone, "—"),
                "rel": rel_text(rel or 0), "Тип": "Картинка" if kind == 1 else "Текст", "Кількість": count,
                "Код": code if code is not None else "", "Кінцевий код": final if final is not None else "",
                "Статус перевірки": ("Не вдалося перевірити" if unv else (ERROR_UA.get(err, err) if err else ""))}

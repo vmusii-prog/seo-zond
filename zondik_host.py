@@ -54,9 +54,6 @@ def app_command():
         here = os.path.dirname(sys.executable)
         if IS_WIN:
             return [os.path.join(here, "SEO_ZOND.exe")]
-        if IS_MAC:
-            # .../SEO Zond.app/Contents/Helpers/zondik_host/zondik_host -> .../Contents/MacOS/SEO_ZOND
-            return [os.path.join(os.path.dirname(os.path.dirname(here)), "MacOS", "SEO_ZOND")]
         return [os.path.join(here, "SEO_ZOND")]
     return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")]
 

@@ -28,8 +28,10 @@ KIND_MATCH, KIND_TRANSIT = 1, 2
 # ---- 1.2 link graph ------------------------------------------------------------
 # link kinds / zones / rel flags (stored as small ints, decoded by LINK_* tables)
 LINK_KIND = {0: "text", 1: "image", 2: "redirect"}
-LINK_ZONE = {0: "text", 1: "menu", 2: "breadcrumbs", 3: "footer"}
-LINK_ZONE_UA = {0: "Текст", 1: "Меню", 2: "Хлібні крихти", 3: "Підвал"}
+# 4-6 (since 1.2.1): which third of the page the link is in, by its place among all links of the page.
+# 0-3: guesses of 1.2.0 by class names (menu / footer ...), kept only so that its files still read.
+LINK_ZONE = {0: "text", 1: "menu", 2: "breadcrumbs", 3: "footer", 4: "top", 5: "middle", 6: "bottom"}
+LINK_ZONE_UA = {0: "Текст", 1: "Меню", 2: "Хлібні крихти", 3: "Підвал", 4: "Верх", 5: "Середина", 6: "Низ"}
 REL_NOFOLLOW, REL_SPONSORED, REL_UGC = 1, 2, 4
 # url_info.crawled: how we know the code of this URL
 INFO_PAGE, INFO_TRANSIT, INFO_CHECKED = 1, 2, 3

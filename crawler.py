@@ -43,6 +43,10 @@ class Crawler:
         # 'spider'  - follow links from the start URL
         # 'sitemap' - take URLs from sitemap.xml (optionally follow links from them too)
         self.mode = self.settings.get("crawlMode", "list")
+        # 'spider' covers the whole site with all its subdomains; 'subdomain' is Spider within the start host only
+        self.include_subdomains = self.mode == "spider"
+        if self.mode == "subdomain":
+            self.mode = "spider"
         self.start_urls = [u.strip() for u in urls if u and u.strip()]
 
         try:
@@ -195,10 +199,11 @@ class Crawler:
     def _add_base_domain(self, url):
         netloc = urlparse(url).netloc
         if netloc:
-            self.base_domains.add(self._bare_host(netloc))
+            host = linkgraph.bare_host(netloc)
+            self.base_domains.add(linkgraph.root_domain(host) if self.include_subdomains else host)
 
     def _domain_ok(self, url):
-        return self._bare_host(urlparse(url).netloc) in self.base_domains
+        return linkgraph.host_in(urlparse(url).netloc, self.base_domains, self.include_subdomains)
 
     # ------------------------------------------------------------------ queues (call under self.lock)
 
@@ -784,7 +789,7 @@ class Crawler:
             if not u or u in seen:
                 continue
             seen.add(u)
-            if self._is_excluded(u) and linkgraph.bare_host(urlparse(u).netloc) in self.base_domains:
+            if self._is_excluded(u) and linkgraph.host_in(urlparse(u).netloc, self.base_domains, self.include_subdomains):
                 continue          # Exclude rules: the user asked never to touch these
             todo.append(u)
         if not todo:
@@ -800,6 +805,7 @@ class Crawler:
             store.maybe_flush()
 
         checker = linkgraph.LinkChecker(session, base, check_external=self.check_external,
+                                        subdomains=self.include_subdomains,
                                         workers=min(16, max(4, self._workers() * 2)), proxy=self._proxy,
                                         stop=lambda: self.user_stopped, progress=progress)
         done = checker.run(todo, lambda url, info: store.add_url_info(url, info))
@@ -1161,6 +1167,25 @@ class Crawler:
             
             h1_tag = soup.find('h1')
             result["h1"] = h1_tag.text.strip() if h1_tag else "-"
+            h1_all = soup.find_all('h1')
+            if len(h1_all) > 1:
+                result["h1_count"] = len(h1_all)
+
+            # hreflang: "uk: https://site.ua/x | en: https://site.ua/en/x" (absolute URLs)
+            hl = []
+            for ln in soup.find_all('link', hreflang=True):
+                rels = ln.get('rel') or []
+                rels = rels if isinstance(rels, list) else str(rels).split()
+                if 'alternate' not in [r.lower() for r in rels] or not ln.get('href'):
+                    continue
+                try:
+                    href = urljoin(response.url, ln['href'].strip())
+                except ValueError:
+                    continue
+                hl.append(f"{ln['hreflang'].strip()}: {href}")
+            result["hreflang"] = " | ".join(hl) if hl else "-"
+            if len(soup.find_all('title')) > 1:
+                result["title_count"] = len(soup.find_all('title'))
             
             robots_tag = soup.find('meta', attrs={'name': 'robots'})
             if robots_tag and robots_tag.has_attr('content') and 'noindex' in robots_tag['content'].lower():

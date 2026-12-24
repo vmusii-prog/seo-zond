@@ -284,6 +284,49 @@
         html.dark .markdown-body, html.dark .markdown-body * { color: var(--text-main); }
         html.dark .markdown-body code { background: var(--d-surface-2); }
         html.dark .shadow, html.dark .shadow-sm, html.dark .shadow-md, html.dark .shadow-lg, html.dark .shadow-xl, html.dark .shadow-2xl { --tw-shadow-color: rgba(0,0,0,.5); }
+        /* ---- Overview panel ---- */
+        .ov-wrap { background: #f4f5f7; }
+        .ov-card { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+        .ov-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px;
+                     font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
+        button.ov-card-h:hover { background: #fafbfc; }
+        .ov-sub { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a919c; }
+        .ov-line { border-color: #eef0f3; }
+        .ov-strong { color: #1f2937; }
+        .ov-muted { color: #8a919c; }
+        .ov-kpi { border: 1px solid #eceef1; background: #fafbfc; border-radius: 8px; padding: 8px 4px; text-align: center; }
+        .ov-kpi-btn { cursor: pointer; transition: border-color .15s; } .ov-kpi-btn:hover { border-color: #93c5fd; }
+        .ov-kpi-n { font-size: 18px; font-weight: 700; line-height: 1.2; color: #111827; font-variant-numeric: tabular-nums; }
+        .ov-kpi-l { font-size: 10px; color: #6b7280; margin-top: 2px; }
+        .ov-verdict { display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px; border-radius: 8px; line-height: 1.45; }
+        .ov-verdict.is-high { background: #fef2f2; color: #991b1b; } .ov-verdict.is-high i { color: #dc2626; }
+        .ov-verdict.is-med { background: #fff7ed; color: #9a3412; } .ov-verdict.is-med i { color: #ea580c; }
+        .ov-verdict.is-ok { background: #f0fdf4; color: #166534; } .ov-verdict.is-ok i { color: #16a34a; }
+        .ov-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; color: #374151; cursor: pointer; }
+        .ov-row:hover { background: #f3f7ff; }
+        .ov-row.is-zero { color: #a3a9b3; cursor: default; } .ov-row.is-zero:hover { background: transparent; }
+        .ov-row.is-active { background: #2563eb; color: #fff; } .ov-row.is-active .ov-pct, .ov-row.is-active .ov-muted { color: #dbeafe; }
+        .ov-num { width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+        .ov-pct { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #9aa1ab; }
+        .ov-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+        .ov-track { height: 6px; border-radius: 999px; background: #eef0f3; overflow: hidden; }
+        .ov-pill { font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+        .sev-high { background: #fee2e2; color: #b91c1c; } .sev-med { background: #ffedd5; color: #c2410c; }
+        .sev-low { background: #eef0f3; color: #4b5563; } .sev-info, .sev-ok { background: #ecfdf5; color: #047857; }
+        html.dark .ov-wrap { background: var(--d-surface-1); }
+        html.dark .ov-card { background: var(--bg-panel); border-color: rgba(255,255,255,.08); box-shadow: none; }
+        html.dark .ov-card-h, html.dark .ov-sub, html.dark .ov-muted, html.dark .ov-kpi-l { color: #8c96b4; }
+        html.dark button.ov-card-h:hover, html.dark .ov-row:hover { background: rgba(255,255,255,.04); }
+        html.dark .ov-line { border-color: rgba(255,255,255,.07); }
+        html.dark .ov-strong, html.dark .ov-kpi-n, html.dark .ov-row { color: #e5e9f5; }
+        html.dark .ov-kpi { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.07); }
+        html.dark .ov-row.is-zero { color: #5c6683; }
+        html.dark .ov-track { background: rgba(255,255,255,.07); }
+        html.dark .ov-verdict.is-high { background: rgba(220,38,38,.14); color: #fca5a5; }
+        html.dark .ov-verdict.is-med { background: rgba(234,88,12,.14); color: #fdba74; }
+        html.dark .ov-verdict.is-ok { background: rgba(22,163,74,.14); color: #86efac; }
+        html.dark .sev-high { background: rgba(220,38,38,.18); color: #fca5a5; } html.dark .sev-med { background: rgba(234,88,12,.18); color: #fdba74; }
+        html.dark .sev-low { background: rgba(255,255,255,.08); color: #c3c9da; } html.dark .sev-info, html.dark .sev-ok { background: rgba(22,163,74,.16); color: #86efac; }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col" x-data="appData()" x-init="initApp()">
@@ -355,14 +398,15 @@
             <div class="flex items-center gap-2">
                 <span class="text-xs font-semibold text-gray-600">Режим:</span>
                 <select x-model="settings.crawlMode" class="input-box bg-white font-medium" :disabled="status === 'running'">
-                    <option value="spider">Spider (Автоматично)</option>
+                    <option value="spider">Spider (весь сайт з піддоменами)</option>
+                    <option value="subdomain">Піддомен (лише цей хост)</option>
                     <option value="list">Список (Тільки задані URL)</option>
                     <option value="sitemap">Sitemap (XML)</option>
                 </select>
             </div>
 
             <div class="flex-1 flex items-center gap-2">
-                <template x-if="settings.crawlMode === 'spider'">
+                <template x-if="settings.crawlMode === 'spider' || settings.crawlMode === 'subdomain'">
                     <div class="relative w-full" @click.outside="if (acField === 'startUrl') acOpen = false">
                         <input type="text" x-model="startUrl" class="input-box w-full" placeholder="Введіть початковий URL (напр. https://shafa.ua/)" :disabled="status === 'running'" spellcheck="false" autocomplete="off"
                                @focus="acShow('startUrl')" @input="acShow('startUrl')" @keydown="acKey($event, 'startUrl')">
@@ -443,7 +487,6 @@
                     <div class="w-px h-4 bg-gray-300 mx-1 self-center"></div>
                     <button @click="exportCSV()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-export"></i> CSV</button>
                     <button @click="exportExcel()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-file-xls"></i> Excel</button>
-                    <button @click="exportLinks()" :disabled="!currentCrawlId || status === 'running'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1" title="Усі посилання сканування: звідки, куди, анкор, зона, rel, код відповіді (CSV для Excel)"><i class="ph ph-link"></i> Посилання</button>
                 </div>
             </div>
 
@@ -485,18 +528,11 @@
                 <button @click="interruptedCrawl = null" class="text-amber-800 hover:text-gray-800 px-1" title="Сховати"><i class="ph ph-x"></i></button>
             </div>
 
-            <!-- Response code filters -->
-            <div x-show="results.length > 0" x-cloak class="px-4 py-1.5 border-b border-gray-200 bg-white flex items-center gap-2 text-[11px]">
-                <i class="ph ph-funnel text-gray-400"></i>
-                <template x-for="f in codeFilters" :key="f.v">
-                    <button type="button" @click="codeFilter = f.v; displayLimit = 5000" class="px-2 py-0.5 rounded border" :title="f.t || ''"
-                            :class="codeFilter === f.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">
-                        <span x-text="f.l"></span><span x-show="f.v" class="ml-1 text-gray-400" x-text="'(' + codeCount(f.v) + ')'"></span>
-                    </button>
-                </template>
-                <button type="button" x-show="analysis && analysis.orphans > 0" @click="openOrphans()" class="ml-2 px-2 py-0.5 rounded border border-orange-300 text-orange-700 hover:bg-orange-50" title="URL із sitemap, на які не веде жодне посилання">
-                    Сироти зі sitemap (<span x-text="analysis && analysis.orphans"></span>)
-                </button>
+            <!-- Active overview filter -->
+            <div x-show="issueFilter" x-cloak class="px-4 py-1.5 border-b border-blue-200 bg-blue-50 flex items-center gap-3 text-[11px]">
+                <button type="button" @click="clearIssue()" class="px-2 py-0.5 rounded border border-blue-300 bg-white text-blue-700 hover:bg-blue-100 font-semibold flex items-center gap-1"><i class="ph ph-arrow-left"></i> Усі сторінки</button>
+                <span class="text-blue-900"><i class="ph ph-funnel"></i> <b x-text="issueLabel(issueFilter)"></b> — <span x-text="filteredAndSortedResults.length"></span> адрес</span>
+                <button type="button" @click="clearIssue()" class="ml-auto text-blue-400 hover:text-blue-700" title="Прибрати фільтр"><i class="ph ph-x"></i></button>
             </div>
 
             <!-- Semantic filters -->
@@ -518,9 +554,14 @@
                         <tr>
                             <th style="width: 40px; text-align: center;">#</th>
                             <th style="width: 300px;" @click="sortBy('url')" :class="{'active-sort': sortKey === 'url'}">Адреса (URL)<span class="sort-icon" x-text="getSortIcon('url')"></span></th>
-                            <th x-show="colOn('code')" style="width: 70px; text-align: center;" @click="sortBy('code')" :class="{'active-sort': sortKey === 'code'}" title="Перша відповідь сервера на цю адресу">Код<span class="sort-icon" x-text="getSortIcon('code')"></span></th>
-                            <th x-show="colOn('status')" style="width: 120px; text-align: center;" @click="sortBy('status')" :class="{'active-sort': sortKey === 'status'}" title="Відповідь після всіх редиректів (або помилка)">Кінцевий код<span class="sort-icon" x-text="getSortIcon('status')"></span></th>
-                            <th x-show="colOn('redirects')" style="width: 115px; text-align: center;" @click="sortBy('redirects')" :class="{'active-sort': sortKey === 'redirects'}" title="Скільки редиректів до кінцевої сторінки. Клік по числу — увесь ланцюжок">Редиректів<span class="sort-icon" x-text="getSortIcon('redirects')"></span></th>
+                            <th x-show="colOn('code')" :style="hasRedirects ? 'width: 300px;' : 'width: 90px; text-align: center;'" @click="sortBy('code')" :class="{'active-sort': sortKey === 'code'}" title="Код відповіді сторінки. Для редиректу (3xx) — і куди він веде">Код<span class="sort-icon" x-text="getSortIcon('code')"></span></th>
+                            <th x-show="colOn('title')" style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
+                            <th x-show="colOn('description')" style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
+                            <th x-show="colOn('h1')" style="width: 250px;" @click="sortBy('h1')" :class="{'active-sort': sortKey === 'h1'}">H1<span class="sort-icon" x-text="getSortIcon('h1')"></span></th>
+                            <th x-show="colOn('indexable')" style="width: 190px; text-align: center;" @click="sortBy('indexable')" :class="{'active-sort': sortKey === 'indexable'}" title="Так / Ні з причиною: не 200, noindex, X-Robots-Tag, robots.txt, canonical на іншу">Індексується<span class="sort-icon" x-text="getSortIcon('indexable')"></span></th>
+                            <th x-show="colOn('canonical')" style="width: 250px;" @click="sortBy('canonical')" :class="{'active-sort': sortKey === 'canonical'}">Canonical<span class="sort-icon" x-text="getSortIcon('canonical')"></span></th>
+                            <th x-show="colOn('hreflang')" style="width: 120px;" @click="sortBy('hreflang')" :class="{'active-sort': sortKey === 'hreflang'}" title="Мовні версії сторінки (link rel=alternate hreflang). Наведіть курсор — адреси">Hreflang<span class="sort-icon" x-text="getSortIcon('hreflang')"></span></th>
+                            <th x-show="colOn('redirects') && hasRedirects" style="width: 115px; text-align: center;" @click="sortBy('redirects')" :class="{'active-sort': sortKey === 'redirects'}" title="Скільки редиректів до кінцевої сторінки. Клік по числу — увесь ланцюжок">Редиректів<span class="sort-icon" x-text="getSortIcon('redirects')"></span></th>
                             <template x-if="hasSemantic">
                                 <th style="width: 340px;" @click="sortBy('semSimilarUrl')" :class="{'active-sort': sortKey === 'semSimilarUrl'}" title="Найближча за змістом сторінка (клік — порівняти)">Схожа сторінка<span class="sort-icon" x-text="getSortIcon('semSimilarUrl')"></span></th>
                             </template>
@@ -542,20 +583,14 @@
                             <template x-if="hasSemantic">
                                 <th style="width: 125px; text-align: center;" @click="sortBy('semRelevance')" :class="{'active-sort': sortKey === 'semRelevance'}" title="Близькість до загальної теми сайту (центроїда). Низьке значення — сторінка «не в темі»">Релевантність<span class="sort-icon" x-text="getSortIcon('semRelevance')"></span></th>
                             </template>
-                            <th x-show="colOn('redirect')" style="width: 250px;" @click="sortBy('redirect')" :class="{'active-sort': sortKey === 'redirect'}">Редирект<span class="sort-icon" x-text="getSortIcon('redirect')"></span></th>
                             <th x-show="colOn('click_depth')" style="width: 160px; text-align: center;" @click="sortBy('click_depth')" :class="{'active-sort': sortKey === 'click_depth'}" title="Скільки кліків по посиланнях від стартової сторінки (редирект — не клік). «—» — посилання не сканувались">Кліків від головної<span class="sort-icon" x-text="getSortIcon('click_depth')"></span></th>
                             <th x-show="colOn('inlinks')" style="width: 90px; text-align: center;" @click="sortBy('inlinks')" :class="{'active-sort': sortKey === 'inlinks'}" title="Скільки посилань веде на сторінку (без посилань сторінки на саму себе). Клік — список">Вхідні<span class="sort-icon" x-text="getSortIcon('inlinks')"></span></th>
                             <th x-show="colOn('in_sitemap')" style="width: 105px; text-align: center;" @click="sortBy('in_sitemap')" :class="{'active-sort': sortKey === 'in_sitemap'}">У sitemap<span class="sort-icon" x-text="getSortIcon('in_sitemap')"></span></th>
-                            <th x-show="colOn('indexable')" style="width: 190px; text-align: center;" @click="sortBy('indexable')" :class="{'active-sort': sortKey === 'indexable'}" title="Так / Ні з причиною: не 200, noindex, X-Robots-Tag, robots.txt, canonical на іншу">Індексується<span class="sort-icon" x-text="getSortIcon('indexable')"></span></th>
-                            <th x-show="colOn('title_dup_count')" style="width: 115px; text-align: center;" @click="sortBy('title_dup_count')" :class="{'active-sort': sortKey === 'title_dup_count'}" title="Скільки індексованих сторінок мають такий самий Title (група)">Дублі Title<span class="sort-icon" x-text="getSortIcon('title_dup_count')"></span></th>
-                            <th x-show="colOn('title')" style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
-                            <th x-show="colOn('description')" style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
-                            <th x-show="colOn('canonical')" style="width: 250px;" @click="sortBy('canonical')" :class="{'active-sort': sortKey === 'canonical'}">Canonical<span class="sort-icon" x-text="getSortIcon('canonical')"></span></th>
-                            <th x-show="colOn('h1')" style="width: 250px;" @click="sortBy('h1')" :class="{'active-sort': sortKey === 'h1'}">H1<span class="sort-icon" x-text="getSortIcon('h1')"></span></th>
                             <th x-show="colOn('depth')" style="width: 105px; text-align: center;" @click="sortBy('depth')" :class="{'active-sort': sortKey === 'depth'}" title="Рівень вкладеності адреси (кількість сегментів шляху)">Рівень URL<span class="sort-icon" x-text="getSortIcon('depth')"></span></th>
                             <th x-show="colOn('type')" style="width: 120px;" @click="sortBy('type')" :class="{'active-sort': sortKey === 'type'}">Тип<span class="sort-icon" x-text="getSortIcon('type')"></span></th>
                             <th x-show="colOn('noindex')" style="width: 70px; text-align: center;" @click="sortBy('noindex')" :class="{'active-sort': sortKey === 'noindex'}">NoIndex<span class="sort-icon" x-text="getSortIcon('noindex')"></span></th>
                             <th x-show="colOn('lang')" style="width: 60px; text-align: center;" @click="sortBy('lang')" :class="{'active-sort': sortKey === 'lang'}">Мова<span class="sort-icon" x-text="getSortIcon('lang')"></span></th>
+                            <th x-show="colOn('title_dup_count') && hasTitleDups" style="width: 115px; text-align: center;" @click="sortBy('title_dup_count')" :class="{'active-sort': sortKey === 'title_dup_count'}" title="Скільки індексованих сторінок мають такий самий Title (група)">Дублі Title<span class="sort-icon" x-text="getSortIcon('title_dup_count')"></span></th>
                             <template x-if="hasLastmod">
                                 <th style="width: 110px;" @click="sortBy('lastmod')" :class="{'active-sort': sortKey === 'lastmod'}">Lastmod<span class="sort-icon" x-text="getSortIcon('lastmod')"></span></th>
                             </template>
@@ -571,12 +606,6 @@
                             <template x-if="settings.parseImages">
                                 <th style="width: 80px; text-align: center;" @click="sortBy('img_external')" :class="{'active-sort': sortKey === 'img_external'}">Зовнішні<span class="sort-icon" x-text="getSortIcon('img_external')"></span></th>
                             </template>
-                            <template x-if="settings.seoRule && settings.seoRule.value">
-                                <th style="width: 80px; text-align: center;">SEO Текст</th>
-                            </template>
-                            <template x-if="settings.seoRule && settings.seoRule.value">
-                                <th style="width: 80px; text-align: center;">Символів</th>
-                            </template>
                             <template x-for="(xp, i) in settings.xpaths" :key="i">
                                 <th style="width: 150px;" x-text="xp.name || `XPath ${i+1}`"></th>
                             </template>
@@ -587,11 +616,14 @@
                             <tr>
                                 <td style="text-align: center; color: var(--text-muted);" x-text="index + 1"></td>
                                 <td><div class="flex items-center gap-1"><button type="button" class="text-gray-400 hover:text-blue-600 shrink-0" title="Посилання і ланцюжок редиректів цієї сторінки" @click="openPagePanel(item)" x-show="currentCrawlId"><i class="ph ph-tree-structure"></i></button><div class="truncate-cell" x-text="item.url" :title="item.url"></div></div></td>
-                                <td x-show="colOn('code')" style="text-align: center;"><span :class="codeClass(item.code !== undefined ? item.code : item.status)" x-text="item.code !== undefined ? item.code : item.status"></span></td>
-                                <td x-show="colOn('status')" style="text-align: center;">
-                                    <span :class="codeClass(item.status)" :title="item.error_type || ''" x-text="item.status"></span>
-                                </td>
-                                <td x-show="colOn('redirects')" style="text-align: center;"><a href="#" x-show="item.redirects > 0" @click.prevent="openPagePanel(item, 'chain')" :class="item.redirects >= 2 ? 'text-orange-600 font-semibold hover:underline' : 'text-blue-600 hover:underline'" x-text="item.redirects"></a><span x-show="!(item.redirects > 0)" class="text-gray-400" x-text="item.redirects === undefined ? '' : 0"></span></td>
+                                <td x-show="colOn('code')" :style="hasRedirects ? '' : 'text-align: center;'" :title="codeTitle(item)"><div class="truncate-cell"><span :class="codeClass(firstCode(item))" x-text="codeText(item)"></span><span x-show="isRedirect(item)" class="text-gray-500"> → <a href="#" class="text-blue-600 hover:underline" @click.prevent="openPagePanel(item, 'chain')" x-text="item.final_url || item.redirect"></a></span></div></td>
+                                <td x-show="colOn('title')"><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
+                                <td x-show="colOn('description')"><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
+                                <td x-show="colOn('h1')"><div class="truncate-cell" x-text="item.h1" :title="item.h1"></div></td>
+                                <td x-show="colOn('indexable')" style="text-align: center;" :title="item.index_reason || ''"><span :class="item.indexable === 'Ні' ? 'text-red-600' : 'text-green-700'" x-text="item.indexable || ''"></span><span x-show="item.indexable === 'Ні' && item.index_reason" class="text-gray-400 text-[10px] ml-1" x-text="item.index_reason"></span></td>
+                                <td x-show="colOn('canonical')"><div class="truncate-cell" x-text="item.canonical" :title="item.canonical"></div></td>
+                                <td x-show="colOn('hreflang')" :title="(item.hreflang && item.hreflang !== '-') ? item.hreflang.split(' | ').join('\n') : ''"><div class="truncate-cell" x-text="hreflangLangs(item.hreflang)"></div></td>
+                                <td x-show="colOn('redirects') && hasRedirects" style="text-align: center;"><a href="#" x-show="item.redirects > 0" @click.prevent="openPagePanel(item, 'chain')" :class="item.redirects >= 2 ? 'text-orange-600 font-semibold hover:underline' : 'text-blue-600 hover:underline'" x-text="item.redirects"></a><span x-show="!(item.redirects > 0)" class="text-gray-400" x-text="item.redirects === undefined ? '' : 0"></span></td>
                                 <template x-if="hasSemantic">
                                     <td :title="item.semSimilarUrl && item.semSimilarUrl !== '-' ? 'Порівняти: ' + item.semSimilarUrl : ''"><a href="#" x-show="item.semSimilarUrl && item.semSimilarUrl !== '-'" class="text-blue-600 hover:underline" @click.prevent="compareUrls(item.url, item.semSimilarUrl)" x-text="item.semSimilarUrl"></a><span x-show="!item.semSimilarUrl || item.semSimilarUrl === '-'" class="text-gray-400">-</span></td>
                                 </template>
@@ -613,20 +645,14 @@
                                 <template x-if="hasSemantic">
                                     <td style="text-align: center;" :class="(item.semFlag || '').includes('Низька') ? 'text-orange-600 font-semibold' : ''" x-text="item.semRelevance !== undefined ? item.semRelevance.toFixed(3) : ''"></td>
                                 </template>
-                                <td x-show="colOn('redirect')"><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
                                 <td x-show="colOn('click_depth')" style="text-align: center;" :class="typeof item.click_depth === 'number' && item.click_depth > 3 ? 'text-orange-600 font-semibold' : (item.click_depth === 'не знайдено' ? 'text-gray-400' : '')" :title="(item.path && item.path.length) ? 'Шлях: ' + item.path.join(' → ') : ''" x-text="item.click_depth === undefined ? '' : item.click_depth"></td>
                                 <td x-show="colOn('inlinks')" style="text-align: center;"><a href="#" x-show="item.inlinks > 0" class="text-blue-600 hover:underline" @click.prevent="openPagePanel(item, 'in')" :title="(item.inlink_pages || 0) + ' сторінок посилаються'" x-text="item.inlinks"></a><span x-show="!(item.inlinks > 0)" :class="item.inlinks === 0 ? 'text-red-500' : 'text-gray-400'" x-text="item.inlinks === undefined ? '' : 0"></span></td>
                                 <td x-show="colOn('in_sitemap')" style="text-align: center;" :class="item.in_sitemap === 'Ні' ? 'text-orange-600' : ''" x-text="item.in_sitemap || ''"></td>
-                                <td x-show="colOn('indexable')" style="text-align: center;" :title="item.index_reason || ''"><span :class="item.indexable === 'Ні' ? 'text-red-600' : 'text-green-700'" x-text="item.indexable || ''"></span><span x-show="item.indexable === 'Ні' && item.index_reason" class="text-gray-400 text-[10px] ml-1" x-text="item.index_reason"></span></td>
-                                <td x-show="colOn('title_dup_count')" style="text-align: center;"><span x-show="item.title_dup_count > 1" class="text-orange-600 font-semibold cursor-help" :title="'Група №' + item.title_dup_group + ' — ' + item.title_dup_count + ' сторінок з однаковим Title'" x-text="item.title_dup_count"></span></td>
-                                <td x-show="colOn('title')"><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
-                                <td x-show="colOn('description')"><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
-                                <td x-show="colOn('canonical')"><div class="truncate-cell" x-text="item.canonical" :title="item.canonical"></div></td>
-                                <td x-show="colOn('h1')"><div class="truncate-cell" x-text="item.h1" :title="item.h1"></div></td>
                                 <td x-show="colOn('depth')" style="text-align: center;" x-text="item.depth"></td>
                                 <td x-show="colOn('type')" x-text="item.type"></td>
                                 <td x-show="colOn('noindex')" style="text-align: center;" x-text="item.noindex"></td>
                                 <td x-show="colOn('lang')" style="text-align: center;" x-text="item.lang"></td>
+                                <td x-show="colOn('title_dup_count') && hasTitleDups" style="text-align: center;"><span x-show="item.title_dup_count > 1" class="text-orange-600 font-semibold cursor-help" :title="'Група №' + item.title_dup_group + ' — ' + item.title_dup_count + ' сторінок з однаковим Title'" x-text="item.title_dup_count"></span></td>
                                 <template x-if="hasLastmod">
                                     <td x-text="item.lastmod || '-'"></td>
                                 </template>
@@ -763,29 +789,130 @@
         </div>
 
         <!-- Right Panel: AI Analytics -->
-        <div :class="geminiCollapsed ? 'w-10' : 'w-80'" class="bg-gray-50 flex flex-col shrink-0 border-l border-white shadow-[-2px_0_5px_rgba(0,0,0,0.02)] relative z-10 transition-all duration-300">
+        <div :style="geminiCollapsed ? 'width: 2.5rem' : 'width: 400px'" class="bg-gray-50 flex flex-col shrink-0 border-l border-white shadow-[-2px_0_5px_rgba(0,0,0,0.02)] relative z-10 transition-all duration-300">
             <!-- Collapse Button -->
-            <button @click="geminiCollapsed = !geminiCollapsed" class="absolute -left-3.5 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full w-7 h-7 flex items-center justify-center shadow-md hover:bg-gray-50 z-20 text-gray-500 cursor-pointer">
+            <button x-show="geminiCollapsed" @click="geminiCollapsed = !geminiCollapsed" class="absolute -left-3.5 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full w-7 h-7 flex items-center justify-center shadow-md hover:bg-gray-50 z-20 text-gray-500 cursor-pointer">
                 <i class="ph text-sm" :class="geminiCollapsed ? 'ph-caret-left' : 'ph-caret-right'"></i>
             </button>
             
             <!-- Collapsed Vertical Text -->
             <div x-show="geminiCollapsed" class="flex flex-col h-full items-center justify-center w-full cursor-pointer hover:bg-gray-100 transition-colors" @click="geminiCollapsed = false">
                 <div class="-rotate-90 whitespace-nowrap text-[10px] font-bold text-gray-400 tracking-widest uppercase flex items-center gap-2">
-                    <i class="ph-fill ph-sparkle text-amber-500 text-sm rotate-90"></i> ШІ Аналітика
+                    <i class="ph ph-chart-bar text-blue-600 text-sm rotate-90"></i> Огляд · ШІ
                 </div>
             </div>
 
             <!-- Expanded Content -->
-            <div x-show="!geminiCollapsed" class="flex flex-col h-full w-80 overflow-hidden">
-                <div class="h-10 bg-gray-200 border-b border-gray-300 flex items-center px-4 justify-between shrink-0">
-                    <h2 class="font-semibold text-gray-700 text-xs flex items-center gap-2 uppercase tracking-wide">
-                        <i class="ph-fill ph-sparkle text-amber-500"></i> AI Аналітика
-                    </h2>
-                    <span class="text-[10px] text-gray-500 truncate ml-2 cursor-pointer hover:text-blue-600" x-text="activeAiLabel()" @click="openSettings('integrations')" title="Змінити в «Інтеграціях»"></span>
+            <div x-show="!geminiCollapsed" class="flex flex-col h-full overflow-hidden" style="width: 400px">
+                <div class="h-10 bg-gray-200 border-b border-gray-300 flex items-center px-2 shrink-0 gap-1">
+                    <button type="button" @click="rightTab = 'overview'; refreshOverview(true)" class="px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5"
+                            :class="rightTab === 'overview' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'">
+                        <i class="ph ph-chart-bar text-blue-600"></i> Огляд
+                    </button>
+                    <button type="button" @click="rightTab = 'ai'" class="px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5"
+                            :class="rightTab === 'ai' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'">
+                        <i class="ph-fill ph-sparkle text-amber-500"></i> ШІ
+                    </button>
+                    <span x-show="rightTab === 'ai'" class="text-[10px] text-gray-500 truncate ml-1 cursor-pointer hover:text-blue-600" x-text="activeAiLabel()" @click="openSettings('integrations')" title="Змінити в «Інтеграціях»"></span>
+                    <span class="flex-1"></span>
+                    <button type="button" @click="geminiCollapsed = true" class="w-7 h-7 rounded hover:bg-gray-300 text-gray-500 flex items-center justify-center" title="Закрити панель"><i class="ph ph-x"></i></button>
                 </div>
-            
-            <div class="flex-1 overflow-auto p-4 bg-white" id="gemini-content-area">
+
+            <!-- Overview: summary, chart, issues tree -->
+            <div x-show="rightTab === 'overview'" class="ov-wrap flex-1 overflow-auto text-xs">
+                <div x-show="!ov || ov.total === 0" class="h-full flex flex-col items-center justify-center text-center p-8 text-gray-400">
+                    <i class="ph ph-chart-bar text-4xl text-gray-300 mb-3"></i>
+                    <p class="leading-relaxed">Тут з’явиться огляд проблем сайту,<br>щойно будуть дані сканування.</p>
+                </div>
+                <template x-if="ov && ov.total > 0">
+                    <div class="p-3 space-y-3">
+
+                        <!-- 1. Summary -->
+                        <section class="ov-card">
+                            <header class="ov-card-h"><span>Висновок</span></header>
+                            <div class="p-3 pt-1">
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div class="ov-kpi"><div class="ov-kpi-n" x-text="ov.total"></div><div class="ov-kpi-l">адрес</div></div>
+                                    <button type="button" class="ov-kpi ov-kpi-btn" @click="applyIssue('idx')" title="Показати сторінки, що індексуються">
+                                        <div class="ov-kpi-n text-green-600" x-text="ov.indexable"></div><div class="ov-kpi-l">індексуються</div>
+                                    </button>
+                                    <div class="ov-kpi"><div class="ov-kpi-n" :class="ov.nHigh ? 'text-red-600' : (ov.nMed ? 'text-orange-600' : 'text-green-600')" x-text="ov.nHigh + ov.nMed + ov.nLow"></div><div class="ov-kpi-l">типів проблем</div></div>
+                                </div>
+                                <div class="ov-verdict mt-3" :class="ov.nHigh ? 'is-high' : (ov.nMed ? 'is-med' : 'is-ok')">
+                                    <i class="ph-fill text-base shrink-0" :class="ov.nHigh ? 'ph-warning-octagon' : (ov.nMed ? 'ph-warning' : 'ph-check-circle')"></i>
+                                    <span x-text="ovConclusion()"></span>
+                                </div>
+                            </div>
+                            <template x-if="ov.issues.some(x => x.sev !== 'low')">
+                                <div class="border-t ov-line">
+                                    <div class="px-3 pt-2.5 pb-1 ov-sub">Почніть з цього</div>
+                                    <template x-for="i in ov.issues.filter(x => x.sev !== 'low').slice(0, 5)" :key="i.id">
+                                        <button type="button" class="ov-row w-full" @click="applyIssue(i)" :class="issueFilter === i.id ? 'is-active' : ''">
+                                            <span class="ov-pill" :class="'sev-' + i.sev" x-text="sevName(i.sev)"></span>
+                                            <span class="flex-1 min-w-0 text-left truncate"><span class="ov-muted" x-text="i.g + ' · '"></span><span x-text="i.l"></span></span>
+                                            <span class="ov-num" x-text="i.count"></span>
+                                        </button>
+                                    </template>
+                                    <div class="h-1.5"></div>
+                                </div>
+                            </template>
+                        </section>
+
+                        <!-- 2. Chart -->
+                        <section class="ov-card" x-show="ov.issues.length">
+                            <header class="ov-card-h">
+                                <span>Масштаб проблем</span>
+                                <span class="flex items-center gap-2.5 normal-case tracking-normal font-normal">
+                                    <span class="flex items-center gap-1"><span class="ov-dot bg-red-500"></span>критично</span>
+                                    <span class="flex items-center gap-1"><span class="ov-dot bg-orange-400"></span>важливо</span>
+                                    <span class="flex items-center gap-1"><span class="ov-dot bg-gray-400"></span>порада</span>
+                                </span>
+                            </header>
+                            <div class="px-3 pb-3 pt-1 space-y-2.5">
+                                <template x-for="i in ov.issues.slice(0, 8)" :key="'b' + i.id">
+                                    <button type="button" class="block w-full text-left group" @click="applyIssue(i)" :title="i.g + ': ' + i.l + ' — ' + i.count + ' (' + i.pct + '%)'">
+                                        <div class="flex items-baseline gap-2 mb-1">
+                                            <span class="flex-1 min-w-0 truncate group-hover:text-blue-600"><span class="ov-muted" x-text="i.g + ' · '"></span><span x-text="i.l"></span></span>
+                                            <span class="ov-num" x-text="i.count"></span>
+                                            <span class="ov-pct" x-text="i.pct + '%'"></span>
+                                        </div>
+                                        <div class="ov-track"><div class="h-full rounded-full" :class="sevBar(i.sev)" :style="'width:' + Math.max(3, Math.round(i.count * 100 / ov.max)) + '%'"></div></div>
+                                    </button>
+                                </template>
+                            </div>
+                        </section>
+
+                        <!-- 3. Checks by group -->
+                        <div class="ov-sub px-1 pt-1">Усі перевірки</div>
+                        <template x-for="g in ov.groups" :key="g.g">
+                            <section class="ov-card">
+                                <button type="button" class="ov-card-h w-full cursor-pointer" @click="toggleOvGroup(g.g)">
+                                    <span class="flex items-center gap-2 normal-case tracking-normal text-[12px] ov-strong">
+                                        <i class="ph text-[11px] ov-muted" :class="ovClosed[g.g] ? 'ph-caret-right' : 'ph-caret-down'"></i>
+                                        <span x-text="g.g"></span>
+                                    </span>
+                                    <span x-show="ovGroupIssues(g)" class="ov-pill" :class="'sev-' + worstSev(g)" x-text="ovGroupIssues(g) + ' ' + plural(ovGroupIssues(g), 'проблема', 'проблеми', 'проблем')"></span>
+                                    <span x-show="!ovGroupIssues(g)" class="ov-pill sev-ok">гаразд</span>
+                                </button>
+                                <div x-show="!ovClosed[g.g]" class="border-t ov-line py-1">
+                                    <template x-for="i in g.items" :key="i.id">
+                                        <button type="button" class="ov-row w-full" @click="applyIssue(i)"
+                                                :class="[issueFilter === i.id ? 'is-active' : '', i.count ? '' : 'is-zero']">
+                                            <span class="ov-dot shrink-0" :class="i.count && i.sev !== 'info' ? sevDot(i.sev) : 'bg-transparent'"></span>
+                                            <span class="flex-1 min-w-0 text-left truncate" x-text="i.l"></span>
+                                            <span class="ov-num" x-text="i.count"></span>
+                                            <span class="ov-pct" x-text="i.pct + '%'"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </section>
+                        </template>
+                        <p class="px-1 text-[10px] ov-muted" x-show="stats.ui_rows && stats.processed > results.length">Огляд рахується за адресами, показаними у вікні (перші <span x-text="results.length"></span>). Повні дані — в експорті.</p>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="rightTab === 'ai'" class="flex-1 overflow-auto p-4 bg-white" id="gemini-content-area">
                 <!-- Idle State -->
                 <div x-show="geminiStatus === 'idle'" class="h-full flex flex-col items-center justify-center text-center p-4">
                     <i class="ph ph-robot text-4xl text-gray-300 mb-2"></i>
@@ -827,7 +954,7 @@
                 </div>
             </div>
             
-            <div class="p-3 border-t border-gray-300 bg-gray-100">
+            <div x-show="rightTab === 'ai'" class="p-3 border-t border-gray-300 bg-gray-100">
                 <div class="flex gap-2">
                     <input type="text" x-model="geminiInput" @keydown.enter="sendGeminiMsg()" class="input-box flex-1" placeholder="Задати запитання..." :disabled="geminiStatus === 'loading' || geminiStatus === 'idle'">
                     <button @click="sendGeminiMsg()" :disabled="geminiStatus === 'loading' || !geminiInput || geminiStatus === 'idle'" class="btn-primary px-3 rounded flex items-center justify-center">
@@ -1483,6 +1610,154 @@
         </div>
     </div>
 
+
+    <!-- Overview: issue definitions (kept outside Alpine so big lookup maps are not made reactive) -->
+    <script>
+    window.ZondOverview = (function () {
+        const SEV = { high: 'Критично', med: 'Важливо', low: 'Рекомендація', info: 'Інформація' };
+        const empty = v => v === undefined || v === null || v === '-' || String(v).trim() === '';
+        const num = v => { const n = parseInt(v, 10); return isNaN(n) ? null : n; };
+        const first = r => num(r.code !== undefined ? r.code : r.status);
+        const fin = r => num(r.status);
+        const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const len = v => empty(v) ? 0 : String(v).trim().length;
+        const stripUrl = u => String(u || '').split('#')[0].replace(/\/$/, '');
+        const LANG_RE = /^(x-default|[a-z]{2,3}(-([a-z]{4}|[a-z]{2}|\d{3}))?(-[a-z]{2})?)$/i;
+        function hl(r) {
+            if (empty(r.hreflang)) return [];
+            return String(r.hreflang).split(' | ').map(x => {
+                const i = x.indexOf(': ');
+                return i < 0 ? null : { lang: x.slice(0, i).trim(), url: x.slice(i + 2).trim() };
+            }).filter(Boolean);
+        }
+
+        let ctx = null;
+
+        // A page with content of its own: answered 2xx right away (not a redirect, not an error)
+        const page = r => { const c = first(r); return c !== null && c >= 200 && c < 300; };
+        const indexable = r => page(r) && r.indexable !== 'Ні';
+
+        const DEFS = [
+            { g: 'Коди відповіді', items: [
+                { id: 'c2', l: '2xx — працює', sev: 'info', t: r => page(r) },
+                { id: 'c3', l: '3xx — редирект', sev: 'low', t: r => { const c = first(r); return c !== null && c >= 300 && c < 400; } },
+                { id: 'chain', l: 'Ланцюжки з 2+ редиректів', sev: 'med', t: r => (r.redirects || 0) >= 2 },
+                { id: 'c4', l: '4xx — не знайдено / заборонено', sev: 'high', t: r => { const c = fin(r); return c !== null && c >= 400 && c < 500; } },
+                { id: 'c5', l: '5xx — помилка сервера', sev: 'high', t: r => { const c = fin(r); return c !== null && c >= 500; } },
+                { id: 'cnone', l: 'Без відповіді (таймаут, DNS, SSL…)', sev: 'high', t: r => first(r) === null && fin(r) === null && !empty(r.status) },
+            ]},
+            { g: 'Індексація', items: [
+                { id: 'idx', l: 'Індексуються', sev: 'info', t: r => indexable(r) },
+                { id: 'noidx', l: 'Не індексуються (усі причини)', sev: 'med', t: r => r.indexable === 'Ні' && page(r) },
+                { id: 'noidx_meta', l: 'noindex у meta robots', sev: 'med', t: r => page(r) && /noindex/i.test(r.index_reason || '') && !/x-robots/i.test(r.index_reason || '') },
+                { id: 'noidx_hdr', l: 'noindex у X-Robots-Tag', sev: 'med', t: r => page(r) && /x-robots/i.test(r.index_reason || '') },
+                { id: 'noidx_robots', l: 'Закрито в robots.txt', sev: 'med', t: r => page(r) && /robots\.txt/i.test(r.index_reason || '') },
+                { id: 'noidx_canon', l: 'Canonical на іншу сторінку', sev: 'low', t: r => page(r) && /canonical/i.test(r.index_reason || '') },
+            ]},
+            { g: 'Title', items: [
+                { id: 't_missing', l: 'Відсутній', sev: 'high', t: r => page(r) && empty(r.title) },
+                { id: 't_dup', l: 'Дублі', sev: 'med', t: r => indexable(r) && !empty(r.title) && (ctx.title.get(norm(r.title)) || 0) > 1 },
+                { id: 't_long', l: 'Довше 60 символів', sev: 'low', t: r => page(r) && len(r.title) > 60 },
+                { id: 't_short', l: 'Коротше 30 символів', sev: 'low', t: r => page(r) && len(r.title) > 0 && len(r.title) < 30 },
+                { id: 't_multi', l: 'Кілька тегів title', sev: 'low', t: r => page(r) && (r.title_count || 0) > 1 },
+                { id: 't_h1', l: 'Збігається з H1', sev: 'info', t: r => page(r) && !empty(r.title) && norm(r.title) === norm(r.h1) },
+            ]},
+            { g: 'Description', items: [
+                { id: 'd_missing', l: 'Відсутній', sev: 'med', t: r => page(r) && empty(r.description) },
+                { id: 'd_dup', l: 'Дублі', sev: 'med', t: r => indexable(r) && !empty(r.description) && (ctx.desc.get(norm(r.description)) || 0) > 1 },
+                { id: 'd_long', l: 'Довше 155 символів', sev: 'low', t: r => page(r) && len(r.description) > 155 },
+                { id: 'd_short', l: 'Коротше 70 символів', sev: 'low', t: r => page(r) && len(r.description) > 0 && len(r.description) < 70 },
+            ]},
+            { g: 'H1', items: [
+                { id: 'h_missing', l: 'Відсутній', sev: 'med', t: r => page(r) && empty(r.h1) },
+                { id: 'h_dup', l: 'Дублі', sev: 'low', t: r => indexable(r) && !empty(r.h1) && (ctx.h1.get(norm(r.h1)) || 0) > 1 },
+                { id: 'h_long', l: 'Довше 70 символів', sev: 'low', t: r => page(r) && len(r.h1) > 70 },
+                { id: 'h_multi', l: 'Кілька H1 на сторінці', sev: 'low', t: r => page(r) && (r.h1_count || 0) > 1 },
+            ]},
+            { g: 'Canonical', items: [
+                { id: 'cn_missing', l: 'Відсутній', sev: 'low', t: r => page(r) && empty(r.canonical) },
+                { id: 'cn_other', l: 'Вказує на іншу сторінку', sev: 'info', t: r => page(r) && !empty(r.canonical) && ctx.canonTarget(r) !== stripUrl(r.url) },
+                { id: 'cn_bad', l: 'Вказує на сторінку не 200 (редирект, 404…)', sev: 'high', t: r => {
+                    if (!page(r) || empty(r.canonical)) return false;
+                    const tgt = ctx.rowByUrl.get(ctx.canonTarget(r));
+                    return !!tgt && !page(tgt);
+                } },
+                { id: 'cn_noidx', l: 'Вказує на неіндексовану сторінку', sev: 'med', t: r => {
+                    if (!page(r) || empty(r.canonical)) return false;
+                    const k = ctx.canonTarget(r);
+                    if (k === stripUrl(r.url)) return false;
+                    const tgt = ctx.rowByUrl.get(k);
+                    return !!tgt && page(tgt) && tgt.indexable === 'Ні';
+                } },
+            ]},
+            { g: 'Hreflang', items: [
+                { id: 'hl_has', l: 'Сторінки з hreflang', sev: 'info', t: r => page(r) && hl(r).length > 0 },
+                { id: 'hl_self', l: 'Немає посилання на саму себе', sev: 'low', t: r => {
+                    const h = hl(r); return page(r) && h.length > 0 && !h.some(x => stripUrl(x.url) === stripUrl(r.url));
+                } },
+                { id: 'hl_return', l: 'Немає зворотного посилання', sev: 'med', t: r => {
+                    const h = hl(r); if (!page(r) || !h.length) return false;
+                    return h.some(x => {
+                        const u = stripUrl(x.url); if (u === stripUrl(r.url)) return false;
+                        const t = ctx.rowByUrl.get(u); if (!t || !page(t)) return false;
+                        return !hl(t).some(y => stripUrl(y.url) === stripUrl(r.url));
+                    });
+                } },
+                { id: 'hl_bad', l: 'Веде на сторінку не 200', sev: 'high', t: r => hl(r).some(x => { const t = ctx.rowByUrl.get(stripUrl(x.url)); return !!t && !page(t); }) && page(r) },
+                { id: 'hl_code', l: 'Неправильний код мови', sev: 'low', t: r => page(r) && hl(r).some(x => !LANG_RE.test(x.lang)) },
+            ]},
+            { g: 'Структура сайту', items: [
+                { id: 's_deep', l: 'Глибше 3 кліків від головної', sev: 'low', t: r => typeof r.click_depth === 'number' && r.click_depth > 3 },
+                { id: 's_noin', l: 'Без вхідних посилань', sev: 'med', t: r => indexable(r) && r.inlinks === 0 },
+                { id: 's_nositemap', l: 'Індексується, але немає в sitemap', sev: 'low', t: r => indexable(r) && r.in_sitemap === 'Ні' },
+                { id: 's_orphans', l: 'Сироти: є в sitemap, посилань немає', sev: 'med', special: 'orphans' },
+            ]},
+        ];
+        const BY_ID = {};
+        DEFS.forEach(g => g.items.forEach(i => { BY_ID[i.id] = Object.assign(i, { group: g.g }); }));
+
+        function build(rows) {
+            const title = new Map(), desc = new Map(), h1 = new Map(), rowByUrl = new Map();
+            for (const r of rows) {
+                rowByUrl.set(stripUrl(r.url), r);
+                if (indexable(r)) {
+                    if (!empty(r.title)) { const k = norm(r.title); title.set(k, (title.get(k) || 0) + 1); }
+                    if (!empty(r.description)) { const k = norm(r.description); desc.set(k, (desc.get(k) || 0) + 1); }
+                    if (!empty(r.h1)) { const k = norm(r.h1); h1.set(k, (h1.get(k) || 0) + 1); }
+                }
+            }
+            const canonTarget = r => { try { return stripUrl(new URL(r.canonical, r.url).href); } catch (e) { return stripUrl(r.canonical); } };
+            ctx = { title, desc, h1, rowByUrl, canonTarget };
+        }
+
+        function compute(rows, extra) {
+            build(rows);
+            const total = rows.length;
+            const groups = DEFS.map(g => ({
+                g: g.g,
+                items: g.items.map(i => {
+                    let count = 0;
+                    if (i.special === 'orphans') count = (extra && extra.orphans) || 0;
+                    else for (const r of rows) if (i.t(r)) count++;
+                    return { id: i.id, l: i.l, sev: i.sev, count, pct: total ? Math.round(count * 1000 / total) / 10 : 0, special: i.special || '' };
+                })
+            }));
+            const issues = [];
+            groups.forEach(g => g.items.forEach(i => { if (i.sev !== 'info' && i.count > 0) issues.push(Object.assign({ g: g.g }, i)); }));
+            const rank = { high: 0, med: 1, low: 2 };
+            issues.sort((a, b) => rank[a.sev] - rank[b.sev] || b.count - a.count);
+            const sum = s => issues.filter(i => i.sev === s).length;
+            const idx = groups[1].items[0].count, pages = groups[0].items[0].count;
+            return { total, pages, indexable: idx, issues, groups, nHigh: sum('high'), nMed: sum('med'), nLow: sum('low'),
+                     max: issues.reduce((m, i) => Math.max(m, i.count), 0) };
+        }
+
+        function test(id, r) { const d = BY_ID[id]; return !!(d && d.t && ctx && d.t(r)); }
+        function label(id) { const d = BY_ID[id]; return d ? d.group + ': ' + d.l : ''; }
+        return { compute, test, label, SEV };
+    })();
+    </script>
+
     <script>
         function appData() {
             return {
@@ -1491,17 +1766,17 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
-                appVersion: '1.2.0',
+                appVersion: '1.2.1',
                 currentCrawlId: null,
                 _syncPause: false,
                 semFilter: '',
                 codeFilter: '',
                 tableColumns: [
-                    {k:'code', l:'Код'}, {k:'status', l:'Кінцевий код'}, {k:'redirects', l:'Редиректів'}, {k:'redirect', l:'Редирект'},
-                    {k:'click_depth', l:'Кліків від головної'}, {k:'inlinks', l:'Вхідні'}, {k:'in_sitemap', l:'У sitemap'},
-                    {k:'indexable', l:'Індексується'}, {k:'title_dup_count', l:'Дублі Title'},
-                    {k:'title', l:'Title'}, {k:'description', l:'Description'}, {k:'canonical', l:'Canonical'}, {k:'h1', l:'H1'},
-                    {k:'depth', l:'Рівень URL'}, {k:'type', l:'Тип'}, {k:'noindex', l:'NoIndex'}, {k:'lang', l:'Мова'}
+                    {k:'code', l:'Код (і куди редирект)'}, {k:'title', l:'Title'}, {k:'description', l:'Description'}, {k:'h1', l:'H1'},
+                    {k:'indexable', l:'Індексується'}, {k:'canonical', l:'Canonical'}, {k:'hreflang', l:'Hreflang'},
+                    {k:'redirects', l:'Редиректів (коли є редиректи)'}, {k:'click_depth', l:'Кліків від головної'}, {k:'inlinks', l:'Вхідні'},
+                    {k:'in_sitemap', l:'У sitemap'}, {k:'depth', l:'Рівень URL'}, {k:'type', l:'Тип'}, {k:'noindex', l:'NoIndex'},
+                    {k:'lang', l:'Мова'}, {k:'title_dup_count', l:'Дублі Title (коли є дублі)'}
                 ],
                 codeFilters: [
                     {v:'', l:'Усі'}, {v:'2xx', l:'2xx', t:'Сторінка відповідає одразу (без редиректу)'}, {v:'3xx', l:'3xx', t:'Адреса редиректить'},
@@ -1570,7 +1845,12 @@
                 geminiRawText: '',
                 geminiHtml: '',
                 geminiInput: '',
-                geminiCollapsed: true,
+                geminiCollapsed: false,
+                rightTab: 'overview',
+                ov: null,
+                ovVersion: 0,
+                ovClosed: {},
+                issueFilter: '',
                 
                 exportStatus: 'idle',
                 exportMessage: '',
@@ -1687,14 +1967,17 @@
                     const _sq = this.searchQuery;
                     const _sf = this.semFilter;
                     const _cf = this.codeFilter;
+                    const _if = this.issueFilter;
+                    const _ov = this.ovVersion;
                     
-                    if (_sq.trim() === '' && _sd === 'none' && !_sf && !_cf) {
+                    if (_sq.trim() === '' && _sd === 'none' && !_sf && !_cf && !_if) {
                         return this.results;
                     }
                     
                     let res = this.results;
                     if (_sf) res = res.filter(r => this.semMatch(r, _sf));
                     if (_cf) res = res.filter(r => this.codeMatch(r, _cf));
+                    if (_if) res = res.filter(r => window.ZondOverview.test(_if, r));
                     
                     // Filter
                     if (this.searchQuery.trim() !== '') {
@@ -1730,6 +2013,30 @@
                     return res;
                 },
 
+                get hasRedirects() {
+                    const _l = this.results.length;
+                    return this.results.some(r => (r.redirects || 0) > 0 || this.isRedirect(r));
+                },
+                get hasTitleDups() {
+                    const _l = this.results.length;
+                    return this.results.some(r => (r.title_dup_count || 0) > 1);
+                },
+                firstCode(r) { return r.code !== undefined ? r.code : r.status; },
+                isRedirect(r) { const n = this._num(this.firstCode(r)); return n !== null && n >= 300 && n < 400; },
+                codeText(r) {
+                    const c = this.firstCode(r);
+                    if (this._num(c) !== null) return c;
+                    if (r.error_type) return r.error_type;
+                    return (c === undefined || c === null) ? '' : String(c).replace(/^Error:\s*/, 'Помилка: ');
+                },
+                codeTitle(r) {
+                    if (this.isRedirect(r)) return 'Редирект ' + this.firstCode(r) + ' → ' + (r.final_url || r.redirect || '') + (r.status !== undefined ? ' (кінцевий код ' + r.status + ')' : '') + (r.redirects > 1 ? ', редиректів: ' + r.redirects : '');
+                    return typeof r.status === 'string' && r.status.startsWith('Error') ? r.status : '';
+                },
+                hreflangLangs(v) {
+                    if (!v || v === '-') return '';
+                    return v.split(' | ').map(x => x.split(':')[0]).join(', ');
+                },
                 colOn(k) { return !(this.settings.hiddenColumns || []).includes(k); },
                 toggleCol(k) {
                     const h = (this.settings.hiddenColumns || []).slice();
@@ -1776,6 +2083,7 @@
                     if (!Object.keys(m).length) return;
                     for (const r of this.results) { const x = m[r.url]; if (x) Object.assign(r, x); }
                     this.results = this.results.slice();
+                    this.refreshOverview(true);
                 },
                 async openPagePanel(item, tab) {
                     if (!this.currentCrawlId || !window.pywebview) return;
@@ -1840,7 +2148,59 @@
                     this.openPagePanel(item);
                 },
 
+                refreshOverview(now) {
+                    if (this._ovTimer) return;
+                    const run = () => {
+                        this._ovTimer = null;
+                        this._ovAt = Date.now();
+                        this.ov = window.ZondOverview.compute(this.results, { orphans: this.analysis ? (this.analysis.orphans || 0) : 0 });
+                        this.ovVersion++;
+                    };
+                    // while crawling: at most every 3 s; otherwise right away
+                    const wait = now ? 0 : Math.max(0, 3000 - (Date.now() - (this._ovAt || 0)));
+                    this._ovTimer = setTimeout(run, wait);
+                },
+                applyIssue(i) {
+                    const id = typeof i === 'string' ? i : i.id;
+                    if (typeof i === 'object' && i.special === 'orphans') { if (i.count) this.openOrphans(); return; }
+                    if (typeof i === 'object' && !i.count) return;
+                    if (this.issueFilter === id) { this.clearIssue(); return; }
+                    if (!this.issueFilter) this._issueScroll = (document.querySelector('.flex-1.overflow-auto.relative') || {}).scrollTop || 0;
+                    this.issueFilter = id; this.displayLimit = 5000;
+                    const el = document.querySelector('.flex-1.overflow-auto.relative'); if (el) el.scrollTop = 0;
+                },
+                clearIssue() {
+                    this.issueFilter = '';
+                    this.$nextTick(() => { const el = document.querySelector('.flex-1.overflow-auto.relative'); if (el) el.scrollTop = this._issueScroll || 0; });
+                },
+                issueLabel(id) { return window.ZondOverview.label(id); },
+                issueCount(id) {
+                    if (!this.ov) return 0;
+                    for (const g of this.ov.groups) for (const i of g.items) if (i.id === id) return i.count;
+                    return 0;
+                },
+                toggleOvGroup(g) { this.ovClosed = Object.assign({}, this.ovClosed, { [g]: !this.ovClosed[g] }); },
+                sevName(s) { return { high: 'критично', med: 'важливо', low: 'порада' }[s] || ''; },
+                ovGroupIssues(g) { return g.items.filter(i => i.sev !== 'info' && i.count > 0 && !i.special).length + g.items.filter(i => i.special && i.count > 0).length; },
+                plural(n, one, few, many) { const a = n % 10, b = n % 100; return (a === 1 && b !== 11) ? one : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? few : many; },
+                sevDot(s) { return { high: 'bg-red-500', med: 'bg-orange-400', low: 'bg-gray-400' }[s] || 'bg-gray-300'; },
+                sevBar(s) { return { high: 'bg-red-500', med: 'bg-orange-400', low: 'bg-gray-400' }[s] || 'bg-gray-300'; },
+                worstSev(g) {
+                    const on = g.items.filter(i => i.sev !== 'info' && i.count > 0).map(i => i.sev);
+                    return on.includes('high') ? 'high' : (on.includes('med') ? 'med' : 'low');
+                },
+                ovConclusion() {
+                    const o = this.ov; if (!o) return '';
+                    const share = o.pages ? Math.round(o.indexable * 100 / o.pages) : 0;
+                    let t = `Індексується ${share}% сторінок, що працюють. `;
+                    if (o.nHigh) t += `Критичних проблем: ${o.nHigh} — почніть з них.`;
+                    else if (o.nMed) t += `Критичних немає, важливих: ${o.nMed}.`;
+                    else if (o.nLow) t += 'Критичних і важливих немає — лише рекомендації.';
+                    else t += 'Проблем не знайдено.';
+                    return t;
+                },
                 initApp() {
+                    this.$watch('results.length', () => this.refreshOverview());
                     window.onInitializationProgress = (percent, moduleName) => {
                         this.loadingProgress = Math.max(5, percent);
                         this.loadingText = `Підвантаження модуля: ${moduleName}...`;
@@ -2176,7 +2536,7 @@
                 
                 startScan() {
                     let urlsToScan = [];
-                    if (this.settings.crawlMode === 'spider') {
+                    if (this.settings.crawlMode === 'spider' || this.settings.crawlMode === 'subdomain') {
                         let url = this.startUrl.trim();
                         if (!url) return;
                         if (!url.startsWith('http://') && !url.startsWith('https://')) {
@@ -2207,6 +2567,8 @@
                     this.semFilter = '';
                     this.codeFilter = '';
                     this.analysis = null;
+                    this.issueFilter = '';
+                    this.ov = null;
                     if(window.pywebview) {
                         window.pywebview.api.start_scan(urlsToScan, JSON.parse(JSON.stringify(this.settings))).then(res => {
                             if (res && res.status === 'already_running') {
@@ -2244,6 +2606,35 @@
                     const by = Object.entries(s.skippedBy || {}).map(([k, v]) => k + ': ' + v).join(', ');
                     return 'Проаналізовано сторінок: ' + s.pages + '. Не брали участі: ' + s.skipped + (by ? ' (' + by + ')' : '') + ' — причина в колонці «Чому».';
                 },
+                aiPayload() {
+                    // What the AI gets: the Overview checks over ALL pages (counts + examples) and a sample of rows
+                    const ov = window.ZondOverview.compute(this.results, { orphans: this.analysis ? (this.analysis.orphans || 0) : 0 });
+                    const SEVN = { high: 'критично', med: 'важливо', low: 'порада', info: 'інформація' };
+                    const field = id => id.startsWith('t_') ? 'title' : id.startsWith('d_') ? 'description' : id.startsWith('h_') ? 'h1'
+                        : id.startsWith('cn_') ? 'canonical' : id.startsWith('hl_') ? 'hreflang' : (id === 'c3' || id === 'chain') ? 'redirect'
+                        : id.startsWith('noidx') ? 'index_reason' : (id === 'cnone' ? 'status' : (id === 's_deep' ? 'click_depth' : ''));
+                    const checks = [];
+                    for (const g of ov.groups) for (const i of g.items) {
+                        if (!i.count) continue;
+                        const examples = [];
+                        if (!i.special && i.sev !== 'info') {
+                            const f = field(i.id);
+                            for (const r of this.results) {
+                                if (!window.ZondOverview.test(i.id, r)) continue;
+                                examples.push(r.url + (f && r[f] !== undefined && r[f] !== '-' ? ' → ' + r[f] : ''));
+                                if (examples.length >= 8) break;
+                            }
+                        }
+                        checks.push({ group: g.g, label: i.l, sev: SEVN[i.sev], count: i.count, pct: i.pct, examples });
+                    }
+                    const cols = ['url', 'code', 'redirect', 'redirects', 'title', 'description', 'h1', 'indexable', 'index_reason',
+                                  'canonical', 'hreflang', 'click_depth', 'inlinks', 'in_sitemap', 'type', 'lang', 'title_dup_count'];
+                    (this.settings.xpaths || []).forEach((x, i) => cols.push(x.name || `XPath ${i + 1}`));
+                    if (this.hasSemantic) cols.push('semVerdict', 'semSimilarUrl', 'semSimilarity');
+                    const rows = this.results.slice(0, 120).map(r => { const o = {}; cols.forEach(c => { if (r[c] !== undefined) o[c] = r[c]; }); return o; });
+                    return { overview: { total: ov.total, pages: ov.pages, indexable: ov.indexable, checks }, rows, columns: cols,
+                             total: this.results.length, mode: this.settings.crawlMode, start: this.startUrl };
+                },
                 triggerGemini() {
                     if(this.results.length === 0) return;
                     if(!this.settings.geminiEnabled) {
@@ -2256,7 +2647,7 @@
                     this.geminiLoadingText = 'Обробка...';
                     
                     if(window.pywebview) {
-                        window.pywebview.api.analyze_with_gemini(JSON.parse(JSON.stringify(this.results)), "", JSON.parse(JSON.stringify(this.settings)));
+                        window.pywebview.api.analyze_with_gemini(this.aiPayload(), "", JSON.parse(JSON.stringify(this.settings)));
                     }
                 },
                 
@@ -2268,7 +2659,7 @@
                     this.geminiInput = '';
                     
                     if(window.pywebview) {
-                        window.pywebview.api.analyze_with_gemini(JSON.parse(JSON.stringify(this.results)), prompt, JSON.parse(JSON.stringify(this.settings)));
+                        window.pywebview.api.analyze_with_gemini(this.aiPayload(), prompt, JSON.parse(JSON.stringify(this.settings)));
                     }
                 },
                 
@@ -2362,6 +2753,8 @@
                     this.semFilter = '';
                     this.codeFilter = '';
                     this.analysis = null;
+                    this.issueFilter = '';
+                    this.ov = null;
                     if(window.pywebview) {
                         window.pywebview.api.load_project().then((res) => {
                             if (res && res.status === 'success') {
@@ -2473,7 +2866,7 @@
                     return d.toLocaleDateString('uk-UA') + ' ' + d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
                 },
                 modeLabel(m) {
-                    return {spider: 'Spider', list: 'Список', sitemap: 'Sitemap'}[m] || m;
+                    return {spider: 'Spider', subdomain: 'Піддомен', list: 'Список', sitemap: 'Sitemap'}[m] || m;
                 },
                 async refreshCrawls() {
                     if (!window.pywebview) return;
@@ -2494,7 +2887,7 @@
                         this.status = 'running';
                         this._syncPause = true;
                         this.currentCrawlId = alive.id;
-                        if (alive.mode === 'spider' && alive.start_urls && alive.start_urls[0]) this.startUrl = alive.start_urls[0];
+                        if ((alive.mode === 'spider' || alive.mode === 'subdomain') && alive.start_urls && alive.start_urls[0]) this.startUrl = alive.start_urls[0];
                         await window.pywebview.api.attach_crawl(alive.id);
                         return;
                     }
@@ -2516,6 +2909,8 @@
                     this.semFilter = '';
                     this.codeFilter = '';
                     this.analysis = null;
+                    this.issueFilter = '';
+                    this.ov = null;
                 },
                 async resumeCrawl(id) {
                     if (!window.pywebview || this.status === 'running') return;
@@ -2529,7 +2924,7 @@
                         return;
                     }
                     const m = res.meta || {};
-                    if (m.mode === 'spider' && m.start_urls && m.start_urls[0]) this.startUrl = m.start_urls[0];
+                    if ((m.mode === 'spider' || m.mode === 'subdomain') && m.start_urls && m.start_urls[0]) this.startUrl = m.start_urls[0];
                     if (m.mode === 'sitemap' && m.start_urls) this.sitemapUrl = m.start_urls.join(' ');
                 },
                 async openCrawl(id) {

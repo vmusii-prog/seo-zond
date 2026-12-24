@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 IS_WIN = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 SRC = Path(__file__).resolve().parent
@@ -80,6 +80,28 @@ def app_is_running():
         return False
 
 
+def host_is_running():
+    if not IS_WIN:
+        return False
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq zondik_host.exe"],
+                             capture_output=True, text=True, errors="ignore").stdout
+        return "zondik_host.exe" in out
+    except Exception:
+        return False
+
+
+def stop_app():
+    """Closes every SEO ZOND process: the window, hidden background crawls and the ZONDik module
+    (Chrome restarts the module by itself on the next request)."""
+    if IS_WIN:
+        for name in (f"{APP_NAME}.exe", "zondik_host.exe"):
+            subprocess.run(["taskkill", "/IM", name, "/F", "/T"], capture_output=True)
+    else:
+        subprocess.run(["pkill", "-f", f"{MAC_APP}/Contents/"], capture_output=True)
+    time.sleep(1.5)
+
+
 def pyinstaller_args():
     args = [VPY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
             # absolute paths: with --specpath PyInstaller resolves relative ones against the spec folder
@@ -102,23 +124,24 @@ def build_zondik_host():
     started by Chrome through Native Messaging. -> folder with zondik_host(.exe) + _zondik."""
     say("Збираю модуль ZONDik (zondik_host)")
     out = SRC / "build" / "zondik_dist"
-    run([VPY, "-m", "PyInstaller", "--noconfirm", "--clean", "--console", "--onedir",
-         "--name", "zondik_host", "--contents-directory", "_zondik", "--paths", SRC,
+    # Mac: one file in SEO Zond.app/Contents/MacOS — a folder with its own Python inside the bundle
+    # breaks "codesign --deep" ("bundle format unrecognized")
+    layout = ["--onefile"] if IS_MAC else ["--onedir", "--contents-directory", "_zondik"]
+    run([VPY, "-m", "PyInstaller", "--noconfirm", "--clean", "--console", *layout,
+         "--name", "zondik_host", "--paths", SRC,
          "--exclude-module", "tkinter", "--exclude-module", "PyQt5", "--exclude-module", "PySide6",
          "--exclude-module", "playwright", "--exclude-module", "webview", "--exclude-module", "numpy",
          "--distpath", out, "--workpath", SRC / "build" / "zondik_work", "--specpath", SRC / "build",
          SRC / "zondik_host.py"])
-    return out / "zondik_host"
+    return out if IS_MAC else out / "zondik_host"
 
 
 def add_zondik_host(host_dir, target):
-    """Windows: zondik_host.exe + _zondik next to SEO_ZOND.exe. Mac: SEO Zond.app/Contents/Helpers/zondik_host/."""
+    """Windows: zondik_host.exe + _zondik next to SEO_ZOND.exe. Mac: SEO Zond.app/Contents/MacOS/zondik_host."""
     if IS_MAC:
-        dst = target / "Contents" / "Helpers" / "zondik_host"
-        if dst.exists():
-            shutil.rmtree(dst)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(host_dir, dst, symlinks=True)
+        dst = target / "Contents" / "MacOS" / "zondik_host"
+        shutil.copy2(host_dir / "zondik_host", dst)
+        os.chmod(dst, 0o755)
     else:
         for item in host_dir.iterdir():
             d = target / item.name
@@ -136,8 +159,13 @@ def install_windows(dist):
     exe = dist / f"{APP_NAME}.exe"
     if not exe.exists():
         raise SystemExit(f"Збірка не створила {APP_NAME}.exe — див. повідомлення вище.")
+    if app_is_running() or host_is_running():
+        print("\n!!! SEO ZOND ще працює (вікно, фонове сканування або модуль плагіна ZONDik).")
+        input("    Натисни Enter — програма закриється сама (фонове сканування збережеться, його можна продовжити з «Історії»)...")
+        stop_app()
     while app_is_running():
-        input("\n!!! SEO ZOND зараз відкритий. Закрий програму і натисни Enter...")
+        input("\n!!! SEO ZOND досі працює. Закрий програму і натисни Enter...")
+        stop_app()
 
     backup = None
     if TARGET.exists():

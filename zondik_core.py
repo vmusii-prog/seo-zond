@@ -21,7 +21,7 @@ PROTOCOL = 1
 FINISHED = ("finished", "stopped")
 ERROR_UA = {"timeout": "Тайм-аут", "dns": "DNS: домен не знайдено", "ssl": "Помилка SSL",
             "connection": "Розрив з'єднання", "redirect_loop": "Цикл редиректів", "other": "Немає відповіді"}
-ZONE_UA = {0: "Текст", 1: "Меню", 2: "Хлібні крихти", 3: "Підвал"}
+ZONE_UA = {0: "Текст", 1: "Меню", 2: "Хлібні крихти", 3: "Підвал", 4: "Верх", 5: "Середина", 6: "Низ"}
 
 
 def crawls_dir():
@@ -194,7 +194,7 @@ class Crawl:
             "SELECT s.url, l.anchor, l.kind, l.zone, l.rel, l.count FROM links l JOIN link_urls s ON s.id = l.src "
             "WHERE l.dst = ? AND l.src <> l.dst AND l.kind <> 2 ORDER BY s.url LIMIT ? OFFSET ?",
             (uid, limit, offset)).fetchall()
-        return [{"from": u, "anchor": a or "", "image": k == 1, "zone": ZONE_UA.get(z, "Текст"),
+        return [{"from": u, "anchor": a or "", "image": k == 1, "zone": ZONE_UA.get(z, None),
                  "rel": _rel_text(r), "count": c} for u, a, k, z, r, c in rows], total
 
 

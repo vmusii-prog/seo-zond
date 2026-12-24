@@ -389,11 +389,11 @@ def recrawl_cli(url):
     store = CrawlStore.open(crawl_id)
     meta = store.meta()
     settings = dict(meta.get("settings") or {})
-    settings["crawlMode"] = "list"
+    settings["crawlMode"] = "subdomain" if meta.get("mode") == "subdomain" else "list"
     crawler = Crawler([matched], settings, lambda b: None, lambda p: None, lambda s: None)
     crawler.store = store
     crawler.is_running = True
-    if meta.get("mode") == "spider":
+    if meta.get("mode") in ("spider", "subdomain"):
         crawler._add_base_domain(matched)
     session = crawler._build_session()
 
@@ -430,7 +430,7 @@ def recrawl_cli(url):
 
     robots = crawler._load_robots(session)
     linkgraph.analyze(store, mode=meta.get("mode", "list"), start_urls=meta.get("start_urls") or [],
-                      follow_links=meta.get("mode") == "spider" or bool(settings.get("sitemapFollowLinks")),
+                      follow_links=meta.get("mode") in ("spider", "subdomain") or bool(settings.get("sitemapFollowLinks")),
                       sitemap_found=bool(meta.get("sitemap_found")), robots=robots)
     with store._db:
         r = store.conn.execute("SELECT data FROM page_metrics WHERE id = ?", (uid,)).fetchone()

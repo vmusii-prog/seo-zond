@@ -812,6 +812,33 @@ class Api:
                 log_startup(f"export from crawl file failed, using window data: {e}")
         return _all_keys(data or []), data or [], len(data or [])
 
+    def _links_source(self, crawl_id):
+        """-> (keys, rows, total) of all links of the crawl, or None (no crawl / made before 1.2)."""
+        if not crawl_id:
+            return None
+        try:
+            import linkgraph
+            con, ok = self._graph(crawl_id)
+            if not ok:
+                con.close()
+                return None
+            total = con.execute("SELECT COUNT(*) FROM links WHERE kind <> 2").fetchone()[0]
+            if not total:
+                con.close()
+                return None
+            keys = ["Звідки", "Куди", "Анкор", "Зона", "rel", "Тип", "Кількість", "Код", "Кінцевий код", "Статус перевірки"]
+
+            def gen():
+                try:
+                    for row in linkgraph.iter_all_links(con):
+                        yield row
+                finally:
+                    con.close()
+            return keys, gen(), total
+        except Exception as e:
+            log_startup(f"links export failed: {e}")
+            return None
+
     def export_csv(self, data, path=None, crawl_id=None):
         if not path:
             path = self.window.create_file_dialog(webview.SAVE_DIALOG, directory='', save_filename='export.csv')
@@ -835,7 +862,20 @@ class Api:
                         dict_writer.writerow(row)
                         if i % 500 == 0 and self.window:
                             self.window.evaluate_js(f"window.onExportProgress({i}, {total})")
-                            
+
+                # all links between pages: one row per link, so it goes to a second file next to the first
+                links = self._links_source(crawl_id)
+                if links:
+                    lkeys, lrows, ltotal = links
+                    lpath = path[:-4] + " - посилання.csv"
+                    with open(lpath, 'w', newline='', encoding='utf-8-sig') as f:
+                        w = csv.DictWriter(f, fieldnames=lkeys, restval='', extrasaction='ignore')
+                        w.writeheader()
+                        for i, row in enumerate(lrows):
+                            w.writerow(row)
+                            if i % 5000 == 0 and self.window:
+                                self.window.evaluate_js(f"window.onExportProgress({i}, {ltotal})")
+
                 if self.window: self.window.evaluate_js(f"window.onExportSuccess('{path.replace(chr(92), '/')}')")
             except Exception as e:
                 if self.window: self.window.evaluate_js(f"window.onExportError({json.dumps(str(e))})")
@@ -857,7 +897,7 @@ class Api:
             try:
                 import openpyxl
                 wb = openpyxl.Workbook(write_only=True)
-                ws = wb.create_sheet()
+                ws = wb.create_sheet("Сторінки")
                 keys, rows, total = self._export_source(data, crawl_id)
                 if not total:
                     wb.save(path)
@@ -870,7 +910,21 @@ class Api:
                     ws.append([str(row.get(k, '')) for k in keys])
                     if i % 500 == 0 and self.window:
                         self.window.evaluate_js(f"window.onExportProgress({i}, {total})")
-                        
+
+                # second sheet: all links between pages (from, to, anchor, zone, rel, code)
+                links = self._links_source(crawl_id)
+                if links:
+                    lkeys, lrows, ltotal = links
+                    ls = wb.create_sheet("Посилання")
+                    ls.append(lkeys)
+                    for i, row in enumerate(lrows):
+                        if i >= 1048574:
+                            ls.append([f"… ще {ltotal - i} посилань не вмістилось у лист Excel — збережіть у CSV"])
+                            break
+                        ls.append(["" if row.get(k) is None else row.get(k) for k in lkeys])
+                        if i % 5000 == 0 and self.window:
+                            self.window.evaluate_js(f"window.onExportProgress({i}, {ltotal})")
+
                 wb.save(path)
                 if self.window: self.window.evaluate_js(f"window.onExportSuccess('{path.replace(chr(92), '/')}')")
             except Exception as e:
