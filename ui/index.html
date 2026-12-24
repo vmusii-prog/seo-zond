@@ -339,11 +339,9 @@
             <div class="flex items-center gap-1">
                 <button @click="openHelp()" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-question"></i> Довідка</button>
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
-                <button @click="openSettings('spider')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-bug"></i> Правила Spider</button>
+                <button @click="openSettings('spider')" :class="{'bg-gray-100': isRulesTab()}" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-bug"></i> Правила</button>
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
                 <button @click="openSettings('speed')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300" :class="{'bg-gray-100': isScanTab()}"><i class="ph ph-gauge"></i> Сканування</button>
-                <button @click="openSettings('types')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-files"></i> Типи</button>
-                <button @click="openSettings('lang')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-translate"></i> Мови</button>
                 <button @click="openSettings('xpath')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-code"></i> XPath / SEO</button>
                 <div class="w-px h-4 bg-gray-300 mx-1"></div>
                 <button @click="openSettings('integrations')" class="px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-100 flex items-center gap-1 text-gray-700 border border-transparent hover:border-gray-300"><i class="ph ph-plugs-connected"></i> Інтеграції</button>
@@ -445,6 +443,7 @@
                     <div class="w-px h-4 bg-gray-300 mx-1 self-center"></div>
                     <button @click="exportCSV()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-export"></i> CSV</button>
                     <button @click="exportExcel()" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1"><i class="ph ph-file-xls"></i> Excel</button>
+                    <button @click="exportLinks()" :disabled="!currentCrawlId || status === 'running'" class="btn-secondary px-3 py-1 rounded text-[11px] flex items-center gap-1" title="Усі посилання сканування: звідки, куди, анкор, зона, rel, код відповіді (CSV для Excel)"><i class="ph ph-link"></i> Посилання</button>
                 </div>
             </div>
 
@@ -486,6 +485,20 @@
                 <button @click="interruptedCrawl = null" class="text-amber-800 hover:text-gray-800 px-1" title="Сховати"><i class="ph ph-x"></i></button>
             </div>
 
+            <!-- Response code filters -->
+            <div x-show="results.length > 0" x-cloak class="px-4 py-1.5 border-b border-gray-200 bg-white flex items-center gap-2 text-[11px]">
+                <i class="ph ph-funnel text-gray-400"></i>
+                <template x-for="f in codeFilters" :key="f.v">
+                    <button type="button" @click="codeFilter = f.v; displayLimit = 5000" class="px-2 py-0.5 rounded border" :title="f.t || ''"
+                            :class="codeFilter === f.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">
+                        <span x-text="f.l"></span><span x-show="f.v" class="ml-1 text-gray-400" x-text="'(' + codeCount(f.v) + ')'"></span>
+                    </button>
+                </template>
+                <button type="button" x-show="analysis && analysis.orphans > 0" @click="openOrphans()" class="ml-2 px-2 py-0.5 rounded border border-orange-300 text-orange-700 hover:bg-orange-50" title="URL із sitemap, на які не веде жодне посилання">
+                    Сироти зі sitemap (<span x-text="analysis && analysis.orphans"></span>)
+                </button>
+            </div>
+
             <!-- Semantic filters -->
             <div x-show="hasSemantic" x-cloak class="px-4 py-1.5 border-b border-gray-200 bg-white flex items-center gap-2 text-[11px]">
                 <i class="ph ph-graph text-gray-400"></i>
@@ -505,7 +518,9 @@
                         <tr>
                             <th style="width: 40px; text-align: center;">#</th>
                             <th style="width: 300px;" @click="sortBy('url')" :class="{'active-sort': sortKey === 'url'}">Адреса (URL)<span class="sort-icon" x-text="getSortIcon('url')"></span></th>
-                            <th style="width: 80px; text-align: center;" @click="sortBy('status')" :class="{'active-sort': sortKey === 'status'}">Статус<span class="sort-icon" x-text="getSortIcon('status')"></span></th>
+                            <th x-show="colOn('code')" style="width: 70px; text-align: center;" @click="sortBy('code')" :class="{'active-sort': sortKey === 'code'}" title="Перша відповідь сервера на цю адресу">Код<span class="sort-icon" x-text="getSortIcon('code')"></span></th>
+                            <th x-show="colOn('status')" style="width: 120px; text-align: center;" @click="sortBy('status')" :class="{'active-sort': sortKey === 'status'}" title="Відповідь після всіх редиректів (або помилка)">Кінцевий код<span class="sort-icon" x-text="getSortIcon('status')"></span></th>
+                            <th x-show="colOn('redirects')" style="width: 115px; text-align: center;" @click="sortBy('redirects')" :class="{'active-sort': sortKey === 'redirects'}" title="Скільки редиректів до кінцевої сторінки. Клік по числу — увесь ланцюжок">Редиректів<span class="sort-icon" x-text="getSortIcon('redirects')"></span></th>
                             <template x-if="hasSemantic">
                                 <th style="width: 340px;" @click="sortBy('semSimilarUrl')" :class="{'active-sort': sortKey === 'semSimilarUrl'}" title="Найближча за змістом сторінка (клік — порівняти)">Схожа сторінка<span class="sort-icon" x-text="getSortIcon('semSimilarUrl')"></span></th>
                             </template>
@@ -527,15 +542,20 @@
                             <template x-if="hasSemantic">
                                 <th style="width: 125px; text-align: center;" @click="sortBy('semRelevance')" :class="{'active-sort': sortKey === 'semRelevance'}" title="Близькість до загальної теми сайту (центроїда). Низьке значення — сторінка «не в темі»">Релевантність<span class="sort-icon" x-text="getSortIcon('semRelevance')"></span></th>
                             </template>
-                            <th style="width: 250px;" @click="sortBy('redirect')" :class="{'active-sort': sortKey === 'redirect'}">Редирект<span class="sort-icon" x-text="getSortIcon('redirect')"></span></th>
-                            <th style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
-                            <th style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
-                            <th style="width: 250px;" @click="sortBy('canonical')" :class="{'active-sort': sortKey === 'canonical'}">Canonical<span class="sort-icon" x-text="getSortIcon('canonical')"></span></th>
-                            <th style="width: 250px;" @click="sortBy('h1')" :class="{'active-sort': sortKey === 'h1'}">H1<span class="sort-icon" x-text="getSortIcon('h1')"></span></th>
-                            <th style="width: 60px; text-align: center;" @click="sortBy('depth')" :class="{'active-sort': sortKey === 'depth'}">Глибина<span class="sort-icon" x-text="getSortIcon('depth')"></span></th>
-                            <th style="width: 120px;" @click="sortBy('type')" :class="{'active-sort': sortKey === 'type'}">Тип<span class="sort-icon" x-text="getSortIcon('type')"></span></th>
-                            <th style="width: 70px; text-align: center;" @click="sortBy('noindex')" :class="{'active-sort': sortKey === 'noindex'}">NoIndex<span class="sort-icon" x-text="getSortIcon('noindex')"></span></th>
-                            <th style="width: 60px; text-align: center;" @click="sortBy('lang')" :class="{'active-sort': sortKey === 'lang'}">Мова<span class="sort-icon" x-text="getSortIcon('lang')"></span></th>
+                            <th x-show="colOn('redirect')" style="width: 250px;" @click="sortBy('redirect')" :class="{'active-sort': sortKey === 'redirect'}">Редирект<span class="sort-icon" x-text="getSortIcon('redirect')"></span></th>
+                            <th x-show="colOn('click_depth')" style="width: 160px; text-align: center;" @click="sortBy('click_depth')" :class="{'active-sort': sortKey === 'click_depth'}" title="Скільки кліків по посиланнях від стартової сторінки (редирект — не клік). «—» — посилання не сканувались">Кліків від головної<span class="sort-icon" x-text="getSortIcon('click_depth')"></span></th>
+                            <th x-show="colOn('inlinks')" style="width: 90px; text-align: center;" @click="sortBy('inlinks')" :class="{'active-sort': sortKey === 'inlinks'}" title="Скільки посилань веде на сторінку (без посилань сторінки на саму себе). Клік — список">Вхідні<span class="sort-icon" x-text="getSortIcon('inlinks')"></span></th>
+                            <th x-show="colOn('in_sitemap')" style="width: 105px; text-align: center;" @click="sortBy('in_sitemap')" :class="{'active-sort': sortKey === 'in_sitemap'}">У sitemap<span class="sort-icon" x-text="getSortIcon('in_sitemap')"></span></th>
+                            <th x-show="colOn('indexable')" style="width: 190px; text-align: center;" @click="sortBy('indexable')" :class="{'active-sort': sortKey === 'indexable'}" title="Так / Ні з причиною: не 200, noindex, X-Robots-Tag, robots.txt, canonical на іншу">Індексується<span class="sort-icon" x-text="getSortIcon('indexable')"></span></th>
+                            <th x-show="colOn('title_dup_count')" style="width: 115px; text-align: center;" @click="sortBy('title_dup_count')" :class="{'active-sort': sortKey === 'title_dup_count'}" title="Скільки індексованих сторінок мають такий самий Title (група)">Дублі Title<span class="sort-icon" x-text="getSortIcon('title_dup_count')"></span></th>
+                            <th x-show="colOn('title')" style="width: 250px;" @click="sortBy('title')" :class="{'active-sort': sortKey === 'title'}">Title<span class="sort-icon" x-text="getSortIcon('title')"></span></th>
+                            <th x-show="colOn('description')" style="width: 250px;" @click="sortBy('description')" :class="{'active-sort': sortKey === 'description'}">Description<span class="sort-icon" x-text="getSortIcon('description')"></span></th>
+                            <th x-show="colOn('canonical')" style="width: 250px;" @click="sortBy('canonical')" :class="{'active-sort': sortKey === 'canonical'}">Canonical<span class="sort-icon" x-text="getSortIcon('canonical')"></span></th>
+                            <th x-show="colOn('h1')" style="width: 250px;" @click="sortBy('h1')" :class="{'active-sort': sortKey === 'h1'}">H1<span class="sort-icon" x-text="getSortIcon('h1')"></span></th>
+                            <th x-show="colOn('depth')" style="width: 105px; text-align: center;" @click="sortBy('depth')" :class="{'active-sort': sortKey === 'depth'}" title="Рівень вкладеності адреси (кількість сегментів шляху)">Рівень URL<span class="sort-icon" x-text="getSortIcon('depth')"></span></th>
+                            <th x-show="colOn('type')" style="width: 120px;" @click="sortBy('type')" :class="{'active-sort': sortKey === 'type'}">Тип<span class="sort-icon" x-text="getSortIcon('type')"></span></th>
+                            <th x-show="colOn('noindex')" style="width: 70px; text-align: center;" @click="sortBy('noindex')" :class="{'active-sort': sortKey === 'noindex'}">NoIndex<span class="sort-icon" x-text="getSortIcon('noindex')"></span></th>
+                            <th x-show="colOn('lang')" style="width: 60px; text-align: center;" @click="sortBy('lang')" :class="{'active-sort': sortKey === 'lang'}">Мова<span class="sort-icon" x-text="getSortIcon('lang')"></span></th>
                             <template x-if="hasLastmod">
                                 <th style="width: 110px;" @click="sortBy('lastmod')" :class="{'active-sort': sortKey === 'lastmod'}">Lastmod<span class="sort-icon" x-text="getSortIcon('lastmod')"></span></th>
                             </template>
@@ -566,10 +586,12 @@
                         <template x-for="(item, index) in visibleResults" :key="item.url || index">
                             <tr>
                                 <td style="text-align: center; color: var(--text-muted);" x-text="index + 1"></td>
-                                <td><div class="truncate-cell" x-text="item.url" :title="item.url"></div></td>
-                                <td style="text-align: center;">
-                                    <span :class="item.status == 200 ? 'text-green-600 font-medium' : (item.status === '-' ? 'text-gray-400' : 'text-red-600 font-medium')" x-text="item.status"></span>
+                                <td><div class="flex items-center gap-1"><button type="button" class="text-gray-400 hover:text-blue-600 shrink-0" title="Посилання і ланцюжок редиректів цієї сторінки" @click="openPagePanel(item)" x-show="currentCrawlId"><i class="ph ph-tree-structure"></i></button><div class="truncate-cell" x-text="item.url" :title="item.url"></div></div></td>
+                                <td x-show="colOn('code')" style="text-align: center;"><span :class="codeClass(item.code !== undefined ? item.code : item.status)" x-text="item.code !== undefined ? item.code : item.status"></span></td>
+                                <td x-show="colOn('status')" style="text-align: center;">
+                                    <span :class="codeClass(item.status)" :title="item.error_type || ''" x-text="item.status"></span>
                                 </td>
+                                <td x-show="colOn('redirects')" style="text-align: center;"><a href="#" x-show="item.redirects > 0" @click.prevent="openPagePanel(item, 'chain')" :class="item.redirects >= 2 ? 'text-orange-600 font-semibold hover:underline' : 'text-blue-600 hover:underline'" x-text="item.redirects"></a><span x-show="!(item.redirects > 0)" class="text-gray-400" x-text="item.redirects === undefined ? '' : 0"></span></td>
                                 <template x-if="hasSemantic">
                                     <td :title="item.semSimilarUrl && item.semSimilarUrl !== '-' ? 'Порівняти: ' + item.semSimilarUrl : ''"><a href="#" x-show="item.semSimilarUrl && item.semSimilarUrl !== '-'" class="text-blue-600 hover:underline" @click.prevent="compareUrls(item.url, item.semSimilarUrl)" x-text="item.semSimilarUrl"></a><span x-show="!item.semSimilarUrl || item.semSimilarUrl === '-'" class="text-gray-400">-</span></td>
                                 </template>
@@ -591,15 +613,20 @@
                                 <template x-if="hasSemantic">
                                     <td style="text-align: center;" :class="(item.semFlag || '').includes('Низька') ? 'text-orange-600 font-semibold' : ''" x-text="item.semRelevance !== undefined ? item.semRelevance.toFixed(3) : ''"></td>
                                 </template>
-                                <td><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
-                                <td><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
-                                <td><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
-                                <td><div class="truncate-cell" x-text="item.canonical" :title="item.canonical"></div></td>
-                                <td><div class="truncate-cell" x-text="item.h1" :title="item.h1"></div></td>
-                                <td style="text-align: center;" x-text="item.depth"></td>
-                                <td x-text="item.type"></td>
-                                <td style="text-align: center;" x-text="item.noindex"></td>
-                                <td style="text-align: center;" x-text="item.lang"></td>
+                                <td x-show="colOn('redirect')"><div class="truncate-cell" x-text="item.redirect" :title="item.redirect"></div></td>
+                                <td x-show="colOn('click_depth')" style="text-align: center;" :class="typeof item.click_depth === 'number' && item.click_depth > 3 ? 'text-orange-600 font-semibold' : (item.click_depth === 'не знайдено' ? 'text-gray-400' : '')" :title="(item.path && item.path.length) ? 'Шлях: ' + item.path.join(' → ') : ''" x-text="item.click_depth === undefined ? '' : item.click_depth"></td>
+                                <td x-show="colOn('inlinks')" style="text-align: center;"><a href="#" x-show="item.inlinks > 0" class="text-blue-600 hover:underline" @click.prevent="openPagePanel(item, 'in')" :title="(item.inlink_pages || 0) + ' сторінок посилаються'" x-text="item.inlinks"></a><span x-show="!(item.inlinks > 0)" :class="item.inlinks === 0 ? 'text-red-500' : 'text-gray-400'" x-text="item.inlinks === undefined ? '' : 0"></span></td>
+                                <td x-show="colOn('in_sitemap')" style="text-align: center;" :class="item.in_sitemap === 'Ні' ? 'text-orange-600' : ''" x-text="item.in_sitemap || ''"></td>
+                                <td x-show="colOn('indexable')" style="text-align: center;" :title="item.index_reason || ''"><span :class="item.indexable === 'Ні' ? 'text-red-600' : 'text-green-700'" x-text="item.indexable || ''"></span><span x-show="item.indexable === 'Ні' && item.index_reason" class="text-gray-400 text-[10px] ml-1" x-text="item.index_reason"></span></td>
+                                <td x-show="colOn('title_dup_count')" style="text-align: center;"><span x-show="item.title_dup_count > 1" class="text-orange-600 font-semibold cursor-help" :title="'Група №' + item.title_dup_group + ' — ' + item.title_dup_count + ' сторінок з однаковим Title'" x-text="item.title_dup_count"></span></td>
+                                <td x-show="colOn('title')"><div class="truncate-cell" x-text="item.title" :title="item.title"></div></td>
+                                <td x-show="colOn('description')"><div class="truncate-cell" x-text="item.description" :title="item.description"></div></td>
+                                <td x-show="colOn('canonical')"><div class="truncate-cell" x-text="item.canonical" :title="item.canonical"></div></td>
+                                <td x-show="colOn('h1')"><div class="truncate-cell" x-text="item.h1" :title="item.h1"></div></td>
+                                <td x-show="colOn('depth')" style="text-align: center;" x-text="item.depth"></td>
+                                <td x-show="colOn('type')" x-text="item.type"></td>
+                                <td x-show="colOn('noindex')" style="text-align: center;" x-text="item.noindex"></td>
+                                <td x-show="colOn('lang')" style="text-align: center;" x-text="item.lang"></td>
                                 <template x-if="hasLastmod">
                                     <td x-text="item.lastmod || '-'"></td>
                                 </template>
@@ -632,16 +659,106 @@
             </div>
             
             <div class="h-6 bg-gray-100 border-t border-gray-300 flex items-center px-4 text-[11px] text-gray-500">
-                <span x-text="status === 'running' ? (stats.phase === 'sitemap' ? 'Статус: Читаю sitemap...' : (stats.phase === 'browser' ? 'Статус: Запускаю браузер...' : (stats.phase === 'restore' ? 'Статус: Відновлюю...' : 'Статус: Сканування...'))) : 'Статус: Готово'"></span>
+                <span x-text="status === 'running' ? (stats.phase === 'sitemap' ? 'Статус: Читаю sitemap...' : (stats.phase === 'browser' ? 'Статус: Запускаю браузер...' : (stats.phase === 'restore' ? 'Статус: Відновлюю...' : (stats.phase === 'links' ? 'Статус: Перевіряю коди посилань...' : (stats.phase === 'analyze' ? 'Статус: Рахую кліки, вхідні посилання та індексацію...' : 'Статус: Сканування...'))))) : 'Статус: Готово'"></span>
                 <span x-show="status === 'running' && stats.saved_at" class="ml-3 text-green-600 whitespace-nowrap" :title="'Сканування автоматично зберігається на диск кожні кілька секунд. Якщо програма або комп’ютер вимкнуться — продовжите з «Історії».'"><i class="ph ph-floppy-disk"></i> Автозбережено <span x-text="stats.saved_at"></span></span>
                 <span x-show="(status === 'running' || status === 'paused') && stats.background" class="ml-3 px-1.5 rounded bg-blue-50 text-blue-600 whitespace-nowrap" title="Сканування йде в окремому фоновому процесі з низьким пріоритетом. Вікно можна закрити — сканування продовжиться. Відкрийте SEO ZOND знову, щоб побачити прогрес."><i class="ph ph-moon-stars"></i> У фоні</span>
                 <span x-show="stats.ui_rows && stats.processed > results.length" class="ml-3 text-gray-500 whitespace-nowrap" :title="'Щоб вікно не з’їдало пам’ять, у таблиці показано перші ' + results.length + ' рядків. Експорт CSV/Excel містить усі сторінки.'">у вікні <span x-text="results.length.toLocaleString('uk-UA')"></span> з <span x-text="(stats.processed || 0).toLocaleString('uk-UA')"></span></span>
-                <span x-show="settings.renderJs && !(settings.crawlMode === 'sitemap' && settings.sitemapUrlsOnly)" class="ml-3 px-1.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap cursor-pointer" @click="openSettings('speed')" title="Сторінки відкриваються в браузері. Вимкнути — у «Правила Spider» або «Сканування → Ресурси»">JS-рендеринг увімкнено</span>
+                <span x-show="settings.renderJs && !(settings.crawlMode === 'sitemap' && settings.sitemapUrlsOnly)" class="ml-3 px-1.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap cursor-pointer" @click="openSettings('speed')" title="Сторінки відкриваються в браузері. Вимкнути — у «Правила» або «Сканування → Ресурси»">JS-рендеринг увімкнено</span>
                 <span x-show="stats.message" class="ml-3 truncate text-gray-600" x-text="'· ' + stats.message" :title="stats.message"></span>
                 <span x-show="filteredAndSortedResults.length > displayLimit" class="ml-auto whitespace-nowrap pl-3">
                     Показано <span x-text="displayLimit"></span> з <span x-text="filteredAndSortedResults.length"></span> (експорт містить усі)
                     <button @click="displayLimit += 5000" class="text-blue-600 hover:underline ml-1">Показати ще</button>
                 </span>
+            </div>
+        </div>
+
+        <!-- Page panel: inlinks / outlinks / redirect chain -->
+        <div x-show="panel.open" x-cloak class="fixed inset-0 z-40 bg-black/30 flex items-center justify-center" @click.self="panel.open = false" @keydown.escape.window="panel.open = false; orphansOpen = false">
+            <div class="bg-white rounded-lg shadow-2xl flex flex-col" style="width: min(1100px, 94vw); height: min(720px, 88vh);">
+                <div class="px-5 pt-4 pb-2 border-b border-gray-200">
+                    <div class="flex items-start gap-3">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-bold text-gray-800 truncate" x-text="panel.url" :title="panel.url"></div>
+                            <div class="text-[11px] text-gray-500 mt-0.5" x-show="panel.item && panel.item.status !== undefined">
+                                Код <b x-text="panel.item && (panel.item.code !== undefined ? panel.item.code : panel.item.status)"></b> → <b x-text="panel.item && panel.item.status"></b>
+                                <span x-show="panel.item && panel.item.click_depth !== undefined"> · кліків від головної: <b x-text="panel.item && panel.item.click_depth"></b></span>
+                                <span x-show="panel.item && panel.item.indexable"> · індексується: <b x-text="panel.item && panel.item.indexable"></b> <span x-text="panel.item && panel.item.index_reason ? '(' + panel.item.index_reason + ')' : ''"></span></span>
+                            </div>
+                            <div class="text-[11px] text-gray-400 mt-0.5 truncate" x-show="panel.item && panel.item.path && panel.item.path.length" x-text="panel.item && panel.item.path && panel.item.path.length ? 'Шлях: ' + panel.item.path.concat([panel.url]).join(' → ') : ''"></div>
+                        </div>
+                        <button @click="panel.open = false" class="text-gray-400 hover:text-gray-700"><i class="ph ph-x text-lg"></i></button>
+                    </div>
+                    <div class="flex gap-1 mt-3 text-xs">
+                        <template x-for="t in [{v:'in', l:'Вхідні посилання'}, {v:'out', l:'Вихідні посилання'}, {v:'chain', l:'Ланцюжок редиректів'}]" :key="t.v">
+                            <button type="button" @click="panel.tab = t.v" class="px-3 py-1.5 border-b-2" :class="panel.tab === t.v ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-800'">
+                                <span x-text="t.l"></span>
+                                <span class="text-gray-400" x-text="t.v === 'in' ? '(' + panel.inTotal + ')' : (t.v === 'out' ? '(' + panel.outlinks.length + ')' : '(' + Math.max(0, panel.chain.length - 1) + ')')"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <div class="flex-1 overflow-auto">
+                    <div x-show="panel.loading" class="p-8 text-center text-gray-400 text-xs"><i class="ph ph-spinner animate-spin"></i> Завантаження…</div>
+                    <div x-show="!panel.loading && panel.message" class="p-8 text-center text-gray-500 text-xs" x-text="panel.message"></div>
+                    <table x-show="!panel.loading && !panel.message && panel.tab === 'in'" class="text-xs">
+                        <thead><tr><th style="width: 46%;">Звідки</th><th>Анкор</th><th style="width: 110px;">Зона</th><th style="width: 90px;">rel</th><th style="width: 50px; text-align:center;">×</th></tr></thead>
+                        <tbody>
+                            <template x-for="(l, i) in panel.inlinks" :key="i">
+                                <tr><td><div class="truncate-cell" :title="l.from"><a href="#" class="text-blue-600 hover:underline" @click.prevent="openPagePanelUrl(l.from)" x-text="l.from"></a></div></td>
+                                    <td><span x-show="l.image" class="text-[10px] px-1 rounded bg-gray-100 text-gray-500 mr-1">зобр.</span><span x-text="l.anchor || '—'" :class="l.anchor ? '' : 'text-gray-400'"></span></td>
+                                    <td x-text="l.zone"></td><td class="text-orange-600" x-text="l.rel"></td><td style="text-align:center;" x-text="l.count"></td></tr>
+                            </template>
+                            <tr x-show="panel.inlinks.length === 0"><td colspan="5" class="text-center text-gray-400 py-6">На цю сторінку не веде жодне посилання з просканованих сторінок (посилання на адреси, які редиректять сюди, показуються в самих цих адресах)</td></tr>
+                        </tbody>
+                    </table>
+                    <div x-show="!panel.loading && !panel.message && panel.tab === 'in' && panel.inlinks.length < panel.inTotal" class="p-3 text-center">
+                        <button @click="morePanelInlinks()" class="btn-secondary px-3 py-1 rounded text-xs">Показати ще (<span x-text="panel.inlinks.length"></span> з <span x-text="panel.inTotal"></span>)</button>
+                    </div>
+                    <table x-show="!panel.loading && !panel.message && panel.tab === 'out'" class="text-xs">
+                        <thead><tr><th style="width: 42%;">Куди</th><th>Анкор</th><th style="width: 110px;">Зона</th><th style="width: 80px;">rel</th><th style="width: 150px; text-align:center;">Код</th></tr></thead>
+                        <tbody>
+                            <template x-for="(l, i) in panel.outlinks" :key="i">
+                                <tr><td><div class="truncate-cell" :title="l.to + (l.final_url && l.final_url !== l.to ? ' → ' + l.final_url : '')"><span x-show="l.external" class="text-[10px] px-1 rounded bg-gray-100 text-gray-500 mr-1">зовн.</span><a href="#" class="text-blue-600 hover:underline" @click.prevent="if (!l.external) openPagePanelUrl(l.to)" x-text="l.to"></a></div></td>
+                                    <td><span x-show="l.image" class="text-[10px] px-1 rounded bg-gray-100 text-gray-500 mr-1">зобр.</span><span x-text="l.anchor || '—'" :class="l.anchor ? '' : 'text-gray-400'"></span></td>
+                                    <td x-text="l.zone"></td><td class="text-orange-600" x-text="l.rel"></td>
+                                    <td style="text-align:center;" :class="l.unverified ? 'text-gray-500' : codeClass(l.final !== undefined && l.final !== null ? l.final : l.code)" :title="l.error || ''" x-text="l.label || '—'"></td></tr>
+                            </template>
+                            <tr x-show="panel.outlinks.length === 0"><td colspan="5" class="text-center text-gray-400 py-6">На сторінці немає посилань</td></tr>
+                        </tbody>
+                    </table>
+                    <div x-show="!panel.loading && !panel.message && panel.tab === 'chain'" class="p-5 text-xs">
+                        <div x-show="panel.chain.length <= 1" class="text-gray-400">Редиректів немає — сторінка відповідає одразу.</div>
+                        <ol class="space-y-2" x-show="panel.chain.length > 1">
+                            <template x-for="(st, i) in panel.chain" :key="i">
+                                <li class="flex items-center gap-3">
+                                    <span class="w-6 text-right text-gray-400" x-text="i + 1"></span>
+                                    <span class="w-14 text-center rounded px-1.5 py-0.5 font-semibold" :class="st.code === null || st.code === undefined ? 'bg-gray-100 text-gray-600' : (st.code >= 300 && st.code < 400 ? 'bg-orange-50 text-orange-700' : (st.code < 300 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'))" x-text="st.code === null || st.code === undefined ? 'JS' : st.code"></span>
+                                    <span class="break-all" x-text="st.url"></span>
+                                </li>
+                            </template>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Orphans: sitemap URLs without links -->
+        <div x-show="orphansOpen" x-cloak class="fixed inset-0 z-40 bg-black/30 flex items-center justify-center" @click.self="orphansOpen = false">
+            <div class="bg-white rounded-lg shadow-2xl flex flex-col" style="width: min(900px, 92vw); height: min(640px, 85vh);">
+                <div class="px-5 py-3 border-b border-gray-200 flex items-center">
+                    <div class="flex-1"><div class="text-sm font-bold text-gray-800">Сироти зі sitemap</div><div class="text-[11px] text-gray-500">URL є в sitemap, але жодна просканована сторінка на них не посилається</div></div>
+                    <button @click="orphansOpen = false" class="text-gray-400 hover:text-gray-700"><i class="ph ph-x text-lg"></i></button>
+                </div>
+                <div class="flex-1 overflow-auto">
+                    <table class="text-xs">
+                        <thead><tr><th>URL</th><th style="width: 150px; text-align:center;">Код</th></tr></thead>
+                        <tbody>
+                            <template x-for="(o, i) in orphans" :key="i">
+                                <tr><td><div class="truncate-cell" x-text="o.url" :title="o.url"></div></td><td style="text-align:center;" :class="codeClass(o.final !== undefined && o.final !== null ? o.final : o.code)" x-text="o.label || '—'"></td></tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -732,6 +849,16 @@
             </div>
             
             <div class="p-5 overflow-auto flex-1 bg-white">
+                <!-- Rules: sub-tabs -->
+                <div x-show="isRulesTab()" class="flex gap-1 mb-5 border-b border-gray-200 -mt-1">
+                    <template x-for="t in [{id:'spider', l:'Spider (Include / Exclude)', i:'ph-bug'}, {id:'types', l:'Типи сторінок', i:'ph-files'}, {id:'lang', l:'Мови', i:'ph-translate'}]" :key="t.id">
+                        <button type="button" @click="activeSettings = t.id" class="px-3 py-2 text-xs font-medium flex items-center gap-1.5 border-b-2 -mb-px"
+                                :class="activeSettings === t.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-800'">
+                            <i class="ph" :class="t.i"></i><span x-text="t.l"></span>
+                        </button>
+                    </template>
+                </div>
+
                 <!-- Scan settings: sub-tabs -->
                 <div x-show="isScanTab()" class="flex gap-1 mb-5 border-b border-gray-200 -mt-1">
                     <template x-for="t in [{id:'speed', l:'Ресурси', i:'ph-gauge'}, {id:'images', l:'Зображення', i:'ph-image'}, {id:'bot', l:'Бот / Cookie', i:'ph-robot'}]" :key="t.id">
@@ -779,6 +906,13 @@
                             <input type="checkbox" x-model="settings.renderJs" @change="persistSettings()"> Рендеринг JavaScript
                         </label>
                         <p class="text-xs text-gray-500">Для сайтів, де без JS сторінка порожня: сторінки відкриваються у прихованому Edge/Chrome, і парситься HTML після виконання JavaScript. Повільніше. Вкладки, очікування і таймаут — у розділі <a href="#" class="text-blue-600 hover:underline" @click.prevent="openSettings('speed')">«Сканування → Ресурси»</a>.</p>
+                    </div>
+
+                    <div class="mt-6 border-t border-gray-200 pt-4">
+                        <label class="flex items-center gap-2 text-sm font-bold text-gray-800 mb-1 cursor-pointer">
+                            <input type="checkbox" x-model="settings.checkExternalLinks" @change="persistSettings()"> Перевіряти зовнішні посилання
+                        </label>
+                        <p class="text-xs text-gray-500">Після сканування програма перевіряє код відповіді кожного посилання, яке не сканувалось (зовнішні сайти, сторінки поза правилами чи лімітом): запит HEAD, кожна адреса один раз, не більше 2 запитів одночасно на чужий домен, звичайний браузерний User-Agent. Відповіді 401/403/429/999 від чужих сайтів позначаються «не вдалося перевірити», а не як помилка. Cookie з налаштувань надсилаються лише на ваш сайт.</p>
                     </div>
 
                     <div class="mt-6 border-t border-gray-200 pt-4">
@@ -1050,6 +1184,18 @@
                         </div>
                     </div>
 
+                    <!-- ZONDik -->
+                    <div class="rounded border border-gray-200 p-4 mb-5">
+                        <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2 mb-1"><i class="ph ph-puzzle-piece text-blue-600"></i> Плагін ZONDik для Chrome</h3>
+                        <p class="text-xs text-gray-500 mb-3">ZONDik показує на сторінках сайту дані з ваших сканувань: коди, ланцюжки редиректів, клікову глибину, вхідні посилання, індексацію — навіть коли вікно SEO Zond закрите. Модуль реєструється в Chrome і Edge автоматично під час кожного запуску програми, права адміністратора не потрібні. Плагін бачить лише результати сканувань — ключі, cookie та проксі з налаштувань йому не передаються.</p>
+                        <label class="block text-xs text-gray-600 mb-1">ID плагіна ZONDik вже вбудовано в програму. Сюди — лише додаткові ID, наприклад тестової збірки плагіна (з chrome://extensions, кілька — через пробіл)</label>
+                        <div class="flex gap-2">
+                            <input type="text" x-model="settings.zondikExtensionIds" class="input-box flex-1 font-mono" placeholder="не обов’язково" spellcheck="false">
+                            <button type="button" @click="registerZondik()" class="btn-primary px-3 py-1.5 rounded text-xs font-semibold">Зберегти</button>
+                        </div>
+                        <p class="text-[11px] mt-2" :class="zondikReg && zondikReg.status === 'ok' ? 'text-green-600' : 'text-gray-500'" x-text="zondikRegText()"></p>
+                    </div>
+
                     <!-- Embeddings -->
                     <div class="rounded border border-gray-200 p-4 mb-5">
                         <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2 mb-1"><i class="ph ph-graph text-purple-600"></i> Семантика (embeddings)</h3>
@@ -1298,6 +1444,16 @@
                 <!-- App settings -->
                 <div x-show="activeSettings === 'app'">
                     <div class="mb-6">
+                        <h3 class="text-xs font-bold text-gray-700 mb-1">Стовпці таблиці</h3>
+                        <p class="text-xs text-gray-500 mb-2">Приховані стовпці не показуються у вікні, але дані зберігаються як і раніше: вони є в експорті CSV / Excel, у панелі сторінки та в плагіні ZONDik.</p>
+                        <div class="grid grid-cols-3 gap-x-4 gap-y-1">
+                            <template x-for="c in tableColumns" :key="c.k">
+                                <label class="flex items-center gap-2 cursor-pointer text-xs text-gray-700"><input type="checkbox" :checked="colOn(c.k)" @change="toggleCol(c.k)"> <span x-text="c.l"></span></label>
+                            </template>
+                        </div>
+                        <button type="button" @click="settings.hiddenColumns = []; persistSettings()" class="text-blue-600 hover:underline text-xs mt-2">Показати всі</button>
+                    </div>
+                    <div class="mb-6">
                         <h3 class="text-xs font-bold text-gray-700 mb-2">Тема інтерфейсу</h3>
                         <div class="flex gap-2">
                             <template x-for="opt in [{v:'light', l:'Світла', i:'ph-sun'}, {v:'dark', l:'Темна', i:'ph-moon'}, {v:'system', l:'Як у системі', i:'ph-desktop'}]" :key="opt.v">
@@ -1335,10 +1491,30 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
-                appVersion: '1.1.2',
+                appVersion: '1.2.0',
                 currentCrawlId: null,
                 _syncPause: false,
                 semFilter: '',
+                codeFilter: '',
+                tableColumns: [
+                    {k:'code', l:'Код'}, {k:'status', l:'Кінцевий код'}, {k:'redirects', l:'Редиректів'}, {k:'redirect', l:'Редирект'},
+                    {k:'click_depth', l:'Кліків від головної'}, {k:'inlinks', l:'Вхідні'}, {k:'in_sitemap', l:'У sitemap'},
+                    {k:'indexable', l:'Індексується'}, {k:'title_dup_count', l:'Дублі Title'},
+                    {k:'title', l:'Title'}, {k:'description', l:'Description'}, {k:'canonical', l:'Canonical'}, {k:'h1', l:'H1'},
+                    {k:'depth', l:'Рівень URL'}, {k:'type', l:'Тип'}, {k:'noindex', l:'NoIndex'}, {k:'lang', l:'Мова'}
+                ],
+                codeFilters: [
+                    {v:'', l:'Усі'}, {v:'2xx', l:'2xx', t:'Сторінка відповідає одразу (без редиректу)'}, {v:'3xx', l:'3xx', t:'Адреса редиректить'},
+                    {v:'4xx', l:'4xx', t:'Кінцевий код 4xx'}, {v:'5xx', l:'5xx', t:'Кінцевий код 5xx'},
+                    {v:'none', l:'Без відповіді', t:'Таймаут, DNS, SSL, обрив з’єднання, цикл редиректів'},
+                    {v:'chain', l:'Ланцюжки ≥2', t:'Два і більше редиректів поспіль'},
+                    {v:'noindex', l:'Не індексуються', t:'Індексується: Ні'}
+                ],
+                analysis: null,
+                panel: { open: false, url: '', item: null, tab: 'in', loading: false, message: '', inlinks: [], inTotal: 0, outlinks: [], chain: [] },
+                orphansOpen: false,
+                orphans: [],
+                zondikReg: null,
                 semSummary: null,
                 semTab: 'analyze',
                 semRunning: false,
@@ -1425,6 +1601,9 @@
                     backgroundPriority: 'below_normal',
                     autoResume: true,
                     semanticCollect: true,
+                    checkExternalLinks: true,
+                    hiddenColumns: [],
+                    zondikExtensionIds: '',
                     embedProvider: 'gemini',
                     embedModel: '',
                     embedSource: 'text',
@@ -1507,13 +1686,15 @@
                     const _sd = this.sortDirection;
                     const _sq = this.searchQuery;
                     const _sf = this.semFilter;
+                    const _cf = this.codeFilter;
                     
-                    if (_sq.trim() === '' && _sd === 'none' && !_sf) {
+                    if (_sq.trim() === '' && _sd === 'none' && !_sf && !_cf) {
                         return this.results;
                     }
                     
                     let res = this.results;
                     if (_sf) res = res.filter(r => this.semMatch(r, _sf));
+                    if (_cf) res = res.filter(r => this.codeMatch(r, _cf));
                     
                     // Filter
                     if (this.searchQuery.trim() !== '') {
@@ -1547,6 +1728,116 @@
                     }
                     
                     return res;
+                },
+
+                colOn(k) { return !(this.settings.hiddenColumns || []).includes(k); },
+                toggleCol(k) {
+                    const h = (this.settings.hiddenColumns || []).slice();
+                    const i = h.indexOf(k);
+                    if (i >= 0) h.splice(i, 1); else h.push(k);
+                    this.settings.hiddenColumns = h;
+                    this.persistSettings();
+                },
+                _num(v) { const n = parseInt(v, 10); return isNaN(n) ? null : n; },
+                codeClass(v) {
+                    const n = this._num(v);
+                    if (n === null) return (v === '-' || v === '' || v === undefined || v === null) ? 'text-gray-400' : 'text-red-600 font-medium';
+                    if (n < 300) return 'text-green-600 font-medium';
+                    if (n < 400) return 'text-orange-600 font-medium';
+                    return 'text-red-600 font-medium';
+                },
+                codeMatch(r, f) {
+                    const first = this._num(r.code !== undefined ? r.code : r.status);
+                    const fin = this._num(r.status);
+                    switch (f) {
+                        case '2xx': return first !== null && first >= 200 && first < 300;
+                        case '3xx': return first !== null && first >= 300 && first < 400;
+                        case '4xx': return fin !== null && fin >= 400 && fin < 500;
+                        case '5xx': return fin !== null && fin >= 500;
+                        case 'none': return fin === null && first === null;
+                        case 'chain': return (r.redirects || 0) >= 2;
+                        case 'noindex': return r.indexable === 'Ні';
+                    }
+                    return true;
+                },
+                codeCount(f) {
+                    const _l = this.results.length;
+                    let n = 0;
+                    for (const r of this.results) if (this.codeMatch(r, f)) n++;
+                    return n;
+                },
+                async loadPageMetrics(id) {
+                    id = id || this.currentCrawlId;
+                    if (!id || !window.pywebview) return;
+                    const res = await window.pywebview.api.get_page_metrics(id);
+                    if (!res || res.status !== 'success') return;
+                    this.analysis = res.analysis || null;
+                    const m = res.metrics || {};
+                    if (!Object.keys(m).length) return;
+                    for (const r of this.results) { const x = m[r.url]; if (x) Object.assign(r, x); }
+                    this.results = this.results.slice();
+                },
+                async openPagePanel(item, tab) {
+                    if (!this.currentCrawlId || !window.pywebview) return;
+                    const p = this.panel;
+                    Object.assign(p, { open: true, url: item.url, item: item, tab: tab || 'in', loading: true, message: '', inlinks: [], inTotal: 0, outlinks: [], chain: [] });
+                    const res = await window.pywebview.api.get_page_panel(this.currentCrawlId, item.url);
+                    p.loading = false;
+                    if (!res || res.status !== 'success') { p.message = (res && res.message) || 'Не вдалося завантажити дані'; return; }
+                    p.inlinks = res.inlinks || []; p.inTotal = res.inlinks_total || 0;
+                    p.outlinks = res.outlinks || []; p.chain = res.chain || [];
+                    if (!tab && p.inTotal === 0 && p.chain.length > 1) p.tab = 'chain';
+                },
+                openPagePanelUrl(url) {
+                    const item = this.results.find(r => r.url === url) || { url: url };
+                    this.openPagePanel(item, this.panel.tab);
+                },
+                async morePanelInlinks() {
+                    const res = await window.pywebview.api.get_inlinks(this.currentCrawlId, this.panel.url, this.panel.inlinks.length);
+                    if (res && res.status === 'success') this.panel.inlinks = this.panel.inlinks.concat(res.inlinks || []);
+                },
+                async openOrphans() {
+                    if (!this.currentCrawlId) return;
+                    const res = await window.pywebview.api.get_orphans(this.currentCrawlId);
+                    this.orphans = (res && res.items) || [];
+                    this.orphansOpen = true;
+                },
+                exportLinks() {
+                    if (!this.currentCrawlId || !window.pywebview) return;
+                    window.pywebview.api.export_links(this.currentCrawlId).then(r => {
+                        if (r && r.status === 'started') { this.exportStatus = 'running'; this.exportPercent = 0; this.exportMessage = 'Записую посилання…'; }
+                        else if (r && r.status === 'error') alert(r.message);
+                    });
+                },
+                async registerZondik() {
+                    this.persistSettings();
+                    const ids = String(this.settings.zondikExtensionIds || '').split(/[\s,]+/).filter(Boolean);
+                    this.zondikReg = await window.pywebview.api.zondik_status(ids);
+                },
+                zondikRegText() {
+                    const r = this.zondikReg;
+                    if (!r) return '';
+                    if (r.status === 'ok') return '✓ Модуль зареєстровано в Chrome і Edge для розширення ' + (r.ids || []).join(', ');
+                    if (r.status === 'no_extension_id') return 'Вкажіть ID розширення — без нього Chrome не дозволить плагіну звертатися до програми.';
+                    if (r.status === 'no_host') return 'Модуль zondik_host не знайдено поруч із програмою.';
+                    return 'Помилка реєстрації: ' + (r.message || r.status);
+                },
+                async openUrlFromZondik(url) {
+                    if (!url || !window.pywebview) return;
+                    const loc = await window.pywebview.api.locate_url(url);
+                    if (!loc || loc.status !== 'success') {
+                        // no crawl with this page yet: prepare a Spider scan of it
+                        this.settings.crawlMode = 'spider';
+                        this.startUrl = (loc && loc.url) || url;
+                        return;
+                    }
+                    if (this.currentCrawlId !== loc.crawl_id && this.status !== 'running') {
+                        await this.openCrawl(loc.crawl_id);
+                        for (let i = 0; i < 150 && this.status === 'running'; i++) await new Promise(r => setTimeout(r, 200));
+                    }
+                    this.searchQuery = ''; this.codeFilter = ''; this.semFilter = '';
+                    const item = this.results.find(r => r.url === loc.url) || { url: loc.url };
+                    this.openPagePanel(item);
                 },
 
                 initApp() {
@@ -1586,6 +1877,8 @@
                                 this.applyTheme();
                             }
                             this.checkInterruptedCrawl();
+                            window.pywebview.api.zondik_status().then(r => { this.zondikReg = r; }).catch(() => {});
+                            window.pywebview.api.get_pending_open().then(r => { if (r && r.url) setTimeout(() => this.openUrlFromZondik(r.url), 800); }).catch(() => {});
                         } catch (e) {
                             console.error(e);
                         }
@@ -1665,7 +1958,9 @@
                     window.onScanFinish = (stats) => {
                         if (stats) this.stats = stats;
                         this.status = 'idle';
+                        this.loadPageMetrics();
                     };
+                    window.onOpenUrl = (url) => { this.openUrlFromZondik(url); };
                     window.onExportProgress = (current, total) => {
                         this.exportStatus = 'running';
                         this.exportPercent = Math.round((current / total) * 100);
@@ -1910,6 +2205,8 @@
                     
                     this.semSummary = null;
                     this.semFilter = '';
+                    this.codeFilter = '';
+                    this.analysis = null;
                     if(window.pywebview) {
                         window.pywebview.api.start_scan(urlsToScan, JSON.parse(JSON.stringify(this.settings))).then(res => {
                             if (res && res.status === 'already_running') {
@@ -2063,6 +2360,8 @@
                     this.currentCrawlId = null;
                     this.semSummary = null;
                     this.semFilter = '';
+                    this.codeFilter = '';
+                    this.analysis = null;
                     if(window.pywebview) {
                         window.pywebview.api.load_project().then((res) => {
                             if (res && res.status === 'success') {
@@ -2215,6 +2514,8 @@
                     this.activeSettings = null;
                     this.semSummary = null;
                     this.semFilter = '';
+                    this.codeFilter = '';
+                    this.analysis = null;
                 },
                 async resumeCrawl(id) {
                     if (!window.pywebview || this.status === 'running') return;
@@ -2323,6 +2624,9 @@
                     this.persistSettings();
                 },
 
+                isRulesTab() {
+                    return ['spider', 'types', 'lang'].includes(this.activeSettings);
+                },
                 isScanTab() {
                     return ['speed', 'images', 'bot'].includes(this.activeSettings);
                 },
@@ -2370,10 +2674,10 @@
                 
                 getSettingsTitle() {
                     const map = {
-                        'spider': 'Правила Crawling',
+                        'spider': 'Правила',
                         'bot': 'Налаштування сканування',
-                        'types': 'Правила типів сторінок',
-                        'lang': 'Правила визначення мови',
+                        'types': 'Правила',
+                        'lang': 'Правила',
                         'seo': 'Налаштування SEO-блоку',
                         'xpath': 'Кастомні XPath',
                         'images': 'Налаштування сканування',

@@ -24,6 +24,28 @@ ALIVE_SEC = 25  # a worker that wrote a heartbeat less than this ago is consider
 KEEP_CRAWLS = 15  # older finished crawls are deleted automatically
 
 KIND_MATCH, KIND_TRANSIT = 1, 2
+
+# ---- 1.2 link graph ------------------------------------------------------------
+# link kinds / zones / rel flags (stored as small ints, decoded by LINK_* tables)
+LINK_KIND = {0: "text", 1: "image", 2: "redirect"}
+LINK_ZONE = {0: "text", 1: "menu", 2: "breadcrumbs", 3: "footer"}
+LINK_ZONE_UA = {0: "Текст", 1: "Меню", 2: "Хлібні крихти", 3: "Підвал"}
+REL_NOFOLLOW, REL_SPONSORED, REL_UGC = 1, 2, 4
+# url_info.crawled: how we know the code of this URL
+INFO_PAGE, INFO_TRANSIT, INFO_CHECKED = 1, 2, 3
+
+LINK_SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS link_urls (id INTEGER PRIMARY KEY, url TEXT UNIQUE)",
+    # one row per distinct link on a page; count = how many identical links that page has
+    "CREATE TABLE IF NOT EXISTS links (src INTEGER, dst INTEGER, kind INTEGER, zone INTEGER, rel INTEGER, count INTEGER, anchor TEXT)",
+    # response of every URL we know a code for (crawled page, transit page or checked link)
+    "CREATE TABLE IF NOT EXISTS url_info (id INTEGER PRIMARY KEY, code INTEGER, final INTEGER, final_url TEXT, "
+    "redirects INTEGER, chain TEXT, error TEXT, x_robots TEXT, meta_noindex INTEGER, canonical TEXT, title TEXT, "
+    "crawled INTEGER, unverified INTEGER DEFAULT 0, external INTEGER DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS sitemap_urls (id INTEGER PRIMARY KEY)",
+    # post-crawl metrics per page (click depth, inlinks, sitemap, indexability, Title duplicates)
+    "CREATE TABLE IF NOT EXISTS page_metrics (id INTEGER PRIMARY KEY, data TEXT)",
+)
 ST_QUEUED, ST_DONE = 0, 1
 
 
@@ -67,12 +89,34 @@ class CrawlStore:
         c.execute("CREATE TABLE IF NOT EXISTS embeddings (url TEXT, model TEXT, source TEXT, vec BLOB, PRIMARY KEY (url, model, source))")
         c.execute("CREATE TABLE IF NOT EXISTS semantic (url TEXT PRIMARY KEY, data TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS judge (pair TEXT PRIMARY KEY, data TEXT)")
+        # 1.2: link graph and response codes (see LINK_SCHEMA)
+        for stmt in LINK_SCHEMA:
+            c.execute(stmt)
+        self._url_ids = {}       # url -> id in link_urls (kept in memory while crawling)
+        self._next_url_id = 1
+        self._new_link_urls = [] # (id, url)
+        self._links = []         # (src, dst, kind, zone, rel, count, anchor)
+        self._url_info = []      # rows for url_info
+        self._sitemap = []       # (id,)
+        self._links_src = set()  # pages whose links are already stored (a redirect and its target give the same page)
+        try:
+            for (sid,) in c.execute("SELECT DISTINCT src FROM links"):
+                self._links_src.add(sid)
+        except Exception:
+            pass
+        try:
+            for uid, url in c.execute("SELECT id, url FROM link_urls"):
+                self._url_ids[url] = uid
+                if uid >= self._next_url_id:
+                    self._next_url_id = uid + 1
+        except Exception:
+            pass
 
     # ------------------------------------------------------------ create / open
 
     @classmethod
-    def create(cls, start_urls, mode, settings):
-        name = time.strftime("%Y%m%d-%H%M%S") + "_" + _label(start_urls)
+    def create(cls, start_urls, mode, settings, crawl_id=None):
+        name = os.path.basename(crawl_id) if crawl_id else time.strftime("%Y%m%d-%H%M%S") + "_" + _label(start_urls)
         store = cls(os.path.join(crawls_dir(), name + ".zond"))
         clean = {k: v for k, v in (settings or {}).items() if not k.lower().endswith("apikey")}  # never store API keys
         now = time.time()
@@ -117,6 +161,49 @@ class CrawlStore:
         with self._lock:
             self._content.append((url, title or "", zlib.compress(text.encode("utf-8"), 6)))
 
+    # ---- 1.2 link graph (buffered like everything else) ----
+
+    def url_id(self, url):
+        """id of an URL in link_urls (assigned in memory, written with the next flush)."""
+        uid = self._url_ids.get(url)
+        if uid is None:
+            with self._lock:
+                uid = self._url_ids.get(url)
+                if uid is None:
+                    uid = self._next_url_id
+                    self._next_url_id += 1
+                    self._url_ids[url] = uid
+                    self._new_link_urls.append((uid, url))
+        return uid
+
+    def add_links(self, src_url, links):
+        """links: iterable of (dst_url, kind, zone, rel, count, anchor)"""
+        src = self.url_id(src_url)
+        with self._lock:
+            if src in self._links_src:
+                return False
+            self._links_src.add(src)
+        rows = [(src, self.url_id(d), k, z, r, c, a) for d, k, z, r, c, a in links]
+        with self._lock:
+            self._links.extend(rows)
+        return True
+
+    def add_url_info(self, url, info):
+        """info: dict with code, final, final_url, redirects, chain(list), error, x_robots, meta_noindex,
+        canonical, title, crawled, unverified, external"""
+        uid = self.url_id(url)
+        row = (uid, info.get("code"), info.get("final"), info.get("final_url"), info.get("redirects", 0),
+               json.dumps(info.get("chain") or [], ensure_ascii=False), info.get("error"), info.get("x_robots"),
+               1 if info.get("meta_noindex") else 0, info.get("canonical"), info.get("title"),
+               info.get("crawled", INFO_PAGE), 1 if info.get("unverified") else 0, 1 if info.get("external") else 0)
+        with self._lock:
+            self._url_info.append(row)
+
+    def add_sitemap_urls(self, urls):
+        ids = [(self.url_id(u),) for u in urls]
+        with self._lock:
+            self._sitemap.extend(ids)
+
     def set_meta(self, **kw):
         with self._lock:
             for k, v in kw.items():
@@ -130,19 +217,32 @@ class CrawlStore:
         with self._lock:
             new_urls, done, results, meta = self._new_urls, self._done, self._results, self._meta
             content = self._content
+            graph = (self._new_link_urls, self._links, self._url_info, self._sitemap)
             self._new_urls, self._done, self._results, self._meta, self._content = [], [], [], {}, []
+            self._new_link_urls, self._links, self._url_info, self._sitemap = [], [], [], []
             self._last_flush = time.time()
-        if not (new_urls or done or results or meta or content or force):
+        if not (new_urls or done or results or meta or content or any(graph) or force):
             return
         with self._db:
             if getattr(self, "closed", False):
                 return
-            self._flush_db(new_urls, done, results, meta, content)
+            self._flush_db(new_urls, done, results, meta, content, graph)
 
-    def _flush_db(self, new_urls, done, results, meta, content=()):
+    def _flush_db(self, new_urls, done, results, meta, content=(), graph=((), (), (), ())):
         c = self.conn
+        link_urls, links, url_info, sitemap = graph
         try:
             c.execute("BEGIN")
+            if link_urls:
+                c.executemany("INSERT OR IGNORE INTO link_urls(id, url) VALUES (?, ?)", link_urls)
+            if links:
+                c.executemany("INSERT INTO links(src, dst, kind, zone, rel, count, anchor) VALUES (?, ?, ?, ?, ?, ?, ?)", links)
+            if url_info:
+                c.executemany("INSERT OR REPLACE INTO url_info(id, code, final, final_url, redirects, chain, error, x_robots, "
+                              "meta_noindex, canonical, title, crawled, unverified, external) "
+                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", url_info)
+            if sitemap:
+                c.executemany("INSERT OR IGNORE INTO sitemap_urls(id) VALUES (?)", sitemap)
             if new_urls:
                 c.executemany("INSERT OR IGNORE INTO urls(url, kind, status, score, extra) VALUES (?, ?, 0, ?, ?)", new_urls)
             if done:
@@ -174,7 +274,9 @@ class CrawlStore:
                 out[k] = v
         return out
 
-    def iter_results(self, batch=2000):
+    def iter_results(self, batch=2000, merge_metrics=True):
+        """Result rows; with merge_metrics the post-crawl metrics (click depth, inlinks, ...) are merged in."""
+        metrics = self.page_metrics_by_url() if merge_metrics else {}
         last = 0
         while True:
             with self._db:
@@ -182,7 +284,39 @@ class CrawlStore:
             if not rows:
                 return
             last = rows[-1][0]
-            yield [json.loads(d) for _, d in rows]
+            out = [json.loads(d) for _, d in rows]
+            if metrics:
+                for r in out:
+                    m = metrics.get(r.get("url"))
+                    if m:
+                        r.update(m)
+            yield out
+
+    # ------------------------------------------------------------ 1.2 metrics / link graph reading
+
+    def put_page_metrics(self, rows):
+        """rows: {url_id: {field: value}} - replaces the previous analysis"""
+        with self._db:
+            self.conn.execute("BEGIN")
+            self.conn.execute("DELETE FROM page_metrics")
+            self.conn.executemany("INSERT INTO page_metrics(id, data) VALUES (?, ?)",
+                                  [(i, json.dumps(d, ensure_ascii=False)) for i, d in rows.items()])
+            self.conn.execute("COMMIT")
+
+    def page_metrics_by_url(self):
+        try:
+            with self._db:
+                rows = self.conn.execute("SELECT u.url, m.data FROM page_metrics m JOIN link_urls u ON u.id = m.id").fetchall()
+        except sqlite3.Error:
+            return {}
+        return {u: json.loads(d) for u, d in rows}
+
+    def build_link_indexes(self):
+        """Indexes are created only after the crawl: no index maintenance while writing millions of links."""
+        with self._db:
+            self.conn.execute("CREATE INDEX IF NOT EXISTS links_src ON links(src)")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS links_dst ON links(dst)")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS results_url ON results(url)")
 
     # ------------------------------------------------------------ semantic data
 

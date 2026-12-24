@@ -339,9 +339,116 @@ def resume_pending():
     return 0
 
 
+# ------------------------------------------------------------------ requests from ZONDik
+
+def _user_settings():
+    import json
+    from platform_utils import settings_path
+    try:
+        with open(settings_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def crawl_start_cli(url, crawl_id=None):
+    """ZONDik "Парсити в SEO Zond" / "Сканувати знову": the whole site in Spider mode, in the background,
+    with the user's own settings (speed, bot, cookies, JS ...) but without Include rules."""
+    from urllib.parse import urlparse
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        return 2
+    root = f"{p.scheme}://{p.netloc}/"
+    settings = dict(_user_settings())
+    settings.update(crawlMode="spider", includeRules=[], backgroundMode=True)
+    for c in list_crawls():
+        if c["alive"] and urlparse((c.get("start_urls") or [""])[0]).netloc == p.netloc:
+            return 0                       # this site is already being crawled
+    store = CrawlStore.create([root], "spider", settings, crawl_id=crawl_id)
+    store.set_meta(auto_resume=bool(settings.get("autoResume", True)), source="zondik")
+    cid = store.crawl_id
+    store.close()
+    return run_worker(cid)
+
+
+def recrawl_cli(url):
+    """ZONDik "recrawl": fetch ONE page again and update it in the newest crawl that has it
+    (code, chain, links, metrics). The crawl file stays otherwise as it was."""
+    import json
+    import zondik_core
+    import linkgraph
+    from crawler import Crawler
+
+    lib = zondik_core.Library()
+    c, hit = lib.find_page(url)
+    if not c:
+        return 2
+    matched = hit[0]
+    crawl_id = c.id
+    c.close()
+    store = CrawlStore.open(crawl_id)
+    meta = store.meta()
+    settings = dict(meta.get("settings") or {})
+    settings["crawlMode"] = "list"
+    crawler = Crawler([matched], settings, lambda b: None, lambda p: None, lambda s: None)
+    crawler.store = store
+    crawler.is_running = True
+    if meta.get("mode") == "spider":
+        crawler._add_base_domain(matched)
+    session = crawler._build_session()
+
+    # the old links of this page are replaced, not added to
+    store.flush(force=True)
+    uid = store.url_id(matched)
+    with store._db:
+        store.conn.execute("DELETE FROM links WHERE src = ?", (uid,))
+    store._links_src.discard(uid)
+
+    result, _ = crawler._process_url(session, matched)
+    store.flush(force=True)
+    with store._db:
+        row = store.conn.execute("SELECT id, data FROM results WHERE url = ? ORDER BY id DESC LIMIT 1", (matched,)).fetchone()
+        if row:
+            old = json.loads(row[1])
+            for k in ("lastmod",):
+                if k in old:
+                    result[k] = old[k]
+            store.conn.execute("UPDATE results SET data = ? WHERE id = ?",
+                               (json.dumps(result, ensure_ascii=False, default=str), row[0]))
+
+    # codes of new link targets of this page
+    with store._db:
+        todo = [u for (u,) in store.conn.execute(
+            "SELECT DISTINCT u.url FROM links l JOIN link_urls u ON u.id = l.dst LEFT JOIN url_info i ON i.id = l.dst "
+            "WHERE l.src = ? AND i.id IS NULL", (uid,))]
+    if todo:
+        checker = linkgraph.LinkChecker(session, crawler._cookie_domains() | crawler.base_domains,
+                                        check_external=bool(settings.get("checkExternalLinks", True)),
+                                        proxy=crawler._proxy)
+        checker.run(todo, lambda u, info: store.add_url_info(u, info))
+        store.flush(force=True)
+
+    robots = crawler._load_robots(session)
+    linkgraph.analyze(store, mode=meta.get("mode", "list"), start_urls=meta.get("start_urls") or [],
+                      follow_links=meta.get("mode") == "spider" or bool(settings.get("sitemapFollowLinks")),
+                      sitemap_found=bool(meta.get("sitemap_found")), robots=robots)
+    with store._db:
+        r = store.conn.execute("SELECT data FROM page_metrics WHERE id = ?", (uid,)).fetchone()
+        if r:
+            d = json.loads(r[0])
+            d["recrawled_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            store.conn.execute("UPDATE page_metrics SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), uid))
+    store.close()
+    return 0
+
+
 def cli_main(argv):
     if argv and argv[0] == "--worker" and len(argv) > 1:
         return run_worker(argv[1], resume="--resume" in argv[2:])
+    if argv and argv[0] == "--crawl-start" and len(argv) > 1:
+        return crawl_start_cli(argv[1], argv[2] if len(argv) > 2 else None)
+    if argv and argv[0] == "--recrawl" and len(argv) > 1:
+        return recrawl_cli(argv[1])
     if argv and argv[0] == "--resume-pending":
         return resume_pending()
     return 1

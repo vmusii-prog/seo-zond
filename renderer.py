@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 class RenderedResponse:
     """Minimal requests.Response look-alike so the crawler code can stay the same."""
 
-    def __init__(self, url, final_url, status_code, headers, text, redirected):
+    def __init__(self, url, final_url, status_code, headers, text, redirected, chain=None):
         self.url = final_url or url
         self.status_code = status_code
         self.headers = _CaseInsensitive(headers or {})
@@ -26,6 +26,8 @@ class RenderedResponse:
         self.content = self.text.encode("utf-8")
         # non-empty history == there was a redirect (same as in requests)
         self.history = [url] if redirected else []
+        # every hop with its code: [{"url", "code"}] (empty without redirects), like crawler._fetch
+        self.zond_chain = chain or []
 
 
 class _CaseInsensitive(dict):
@@ -181,6 +183,11 @@ class Renderer:
         if not self.cookies:
             return
         p = urlparse(url)
+        host = p.netloc.lower().split(":")[0]
+        host = host[4:] if host.startswith("www.") else host
+        doms = getattr(self, "cookie_domains", None)
+        if doms is not None and not any(host == d or host.endswith("." + d) for d in doms):
+            return          # cookies only for the crawled site
         origin = f"{p.scheme}://{p.netloc}"
         if origin in self._cookie_origins:
             return
@@ -203,6 +210,7 @@ class Renderer:
                 html = await page.content()
                 final_url = page.url
                 status, headers, redirected = 200, {"content-type": "text/html"}, False
+                chain = []
                 if response is not None:
                     status = response.status
                     try:
@@ -210,9 +218,26 @@ class Renderer:
                     except Exception:
                         headers = response.headers
                     redirected = response.request.redirected_from is not None
+                    # walk back through the redirect requests: every hop with its own code
+                    hops = []
+                    req = response.request.redirected_from
+                    while req is not None and len(hops) < 30:
+                        code = None
+                        try:
+                            r = await req.response()
+                            code = r.status if r is not None else None
+                        except Exception:
+                            pass
+                        hops.append({"url": req.url, "code": code})
+                        req = req.redirected_from
+                    if hops:
+                        chain = list(reversed(hops)) + [{"url": response.url, "code": status}]
                 if not redirected and final_url.rstrip("/") != url.rstrip("/"):
                     redirected = True  # JS / meta-refresh redirect
-                return RenderedResponse(url, final_url, status, headers, html, redirected)
+                    if not chain:
+                        chain = [{"url": url, "code": status}]
+                    chain.append({"url": final_url, "code": None, "via": "js"})
+                return RenderedResponse(url, final_url, status, headers, html, redirected, chain)
             finally:
                 try:
                     await page.close()

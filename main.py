@@ -1,5 +1,5 @@
 import sys as _sys
-if __name__ == "__main__" and len(_sys.argv) > 1 and _sys.argv[1] in ("--worker", "--resume-pending"):
+if __name__ == "__main__" and len(_sys.argv) > 1 and _sys.argv[1] in ("--worker", "--resume-pending", "--crawl-start", "--recrawl"):
     # Background crawl worker: no window, no Qt - see worker.py
     import os as _os
     _base = getattr(_sys, "_MEIPASS", None) or _os.path.dirname(_os.path.abspath(__file__))
@@ -47,6 +47,28 @@ os.environ["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tempfile.gettempdir(), f"
 
 from crawler import Crawler
 log_startup("Imports finished")
+
+def _flatten_row(r):
+    """Lists in a row (redirect chain, click path) -> readable text for CSV / Excel."""
+    ch = r.get("chain")
+    if isinstance(ch, list):
+        r["chain"] = " → ".join(f"{s.get('code') if s.get('code') is not None else 'JS'} {s.get('url')}" for s in ch)
+    p = r.get("path")
+    if isinstance(p, list):
+        r["path"] = " → ".join(p)
+    return r
+
+
+def _saved_extension_ids():
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            raw = json.load(f).get("zondikExtensionIds", "")
+    except Exception:
+        raw = ""
+    if isinstance(raw, list):
+        return raw
+    return [x for x in str(raw).replace(",", " ").split() if x]
+
 
 def _all_keys(rows):
     """Union of keys of all rows (in first-seen order) - rows may have different columns."""
@@ -347,7 +369,7 @@ class Api:
                     for r in batch:
                         st = r.get("status", 0)
                         stats["processed"] += 1
-                        if st == "Error" or (isinstance(st, int) and st >= 400):
+                        if (isinstance(st, str) and st.startswith("Error")) or (isinstance(st, int) and st >= 400):
                             stats["errors"] += 1
                         if r.get("redirect") and r.get("redirect") != "-":
                             stats["redirects"] += 1
@@ -381,6 +403,160 @@ class Api:
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
+
+    # ---------------------------------------------------------- 1.2: link graph (page panel, export, ZONDik)
+
+    def get_page_metrics(self, crawl_id):
+        """Post-crawl metrics {url: {...}} to merge into the rows already shown in the window."""
+        try:
+            from crawl_store import CrawlStore
+            store = CrawlStore.open(crawl_id)
+            data = store.page_metrics_by_url()
+            meta = store.meta()
+            store.conn.close()
+            return {"status": "success", "metrics": data, "analysis": meta.get("analysis"),
+                    "sitemap_found": bool(meta.get("sitemap_found"))}
+        except Exception as e:
+            return {"status": "error", "message": str(e), "metrics": {}}
+
+    def _graph(self, crawl_id):
+        import sqlite3
+        from crawl_store import crawls_dir
+        path = os.path.join(crawls_dir(), os.path.basename(crawl_id) + ".zond")
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return con, {"link_urls", "links", "url_info"} <= tables
+
+    def get_page_panel(self, crawl_id, url):
+        """Page panel: inlinks (first 200), outlinks with codes, redirect chain."""
+        import linkgraph
+        try:
+            con, ok = self._graph(crawl_id)
+            if not ok:
+                con.close()
+                return {"status": "old", "message": "Це сканування зроблене до версії 1.2: посилань у ньому немає. Проскануйте сайт ще раз."}
+            r = con.execute("SELECT id FROM link_urls WHERE url = ?", (url,)).fetchone()
+            if not r:
+                con.close()
+                return {"status": "success", "inlinks": [], "inlinks_total": 0, "outlinks": [], "chain": []}
+            uid = r[0]
+            ins, total = linkgraph.inlinks(con, uid, 0, 200)
+            outs = linkgraph.outlinks(con, uid)
+            info = con.execute("SELECT chain, final_url FROM url_info WHERE id = ?", (uid,)).fetchone()
+            chain = json.loads(info[0] or "[]") if info else []
+            con.close()
+            return {"status": "success", "inlinks": ins, "inlinks_total": total, "outlinks": outs, "chain": chain}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def get_inlinks(self, crawl_id, url, offset=0):
+        import linkgraph
+        try:
+            con, ok = self._graph(crawl_id)
+            r = con.execute("SELECT id FROM link_urls WHERE url = ?", (url,)).fetchone() if ok else None
+            items, total = linkgraph.inlinks(con, r[0], int(offset), 200) if r else ([], 0)
+            con.close()
+            return {"status": "success", "inlinks": items, "inlinks_total": total}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def get_orphans(self, crawl_id):
+        import linkgraph
+        try:
+            con, ok = self._graph(crawl_id)
+            items = linkgraph.orphans(con, 20000) if ok and linkgraph.has_table(con, "sitemap_urls") else []
+            con.close()
+            return {"status": "success", "items": items}
+        except Exception as e:
+            return {"status": "error", "message": str(e), "items": []}
+
+    def export_links(self, crawl_id, path=None):
+        """Every link of the crawl: from, to, anchor, zone, rel, type, count, code (CSV, opens in Excel)."""
+        if not crawl_id:
+            return {"status": "error", "message": "Немає збереженого сканування"}
+        if not path:
+            path = self.window.create_file_dialog(webview.SAVE_DIALOG, directory='', save_filename='links.csv')
+            if not path:
+                return {"status": "cancelled"}
+            path = path[0]
+        if not path.lower().endswith('.csv'):
+            path += '.csv'
+
+        def run():
+            import linkgraph
+            try:
+                con, ok = self._graph(crawl_id)
+                if not ok:
+                    raise RuntimeError("У цьому скануванні немає посилань (зроблене до версії 1.2)")
+                total = con.execute("SELECT COUNT(*) FROM links WHERE kind <> 2").fetchone()[0]
+                keys = ["Звідки", "Куди", "Анкор", "Зона", "rel", "Тип", "Кількість", "Код", "Кінцевий код", "Статус перевірки"]
+                with open(path, 'w', newline='', encoding='utf-8-sig') as f:
+                    w = csv.DictWriter(f, fieldnames=keys)
+                    w.writeheader()
+                    for i, row in enumerate(linkgraph.iter_all_links(con)):
+                        w.writerow(row)
+                        if i % 5000 == 0 and self.window:
+                            self.window.evaluate_js(f"window.onExportProgress({i}, {total})")
+                con.close()
+                if self.window:
+                    self.window.evaluate_js(f"window.onExportSuccess({json.dumps(path.replace(chr(92), '/'))})")
+            except Exception as e:
+                if self.window:
+                    self.window.evaluate_js(f"window.onExportError({json.dumps(str(e))})")
+
+        threading.Thread(target=run, daemon=True).start()
+        return {"status": "started"}
+
+    def locate_url(self, url):
+        """--open-url / ZONDik "open": the newest finished crawl that has this page."""
+        try:
+            import zondik_core
+            c, hit = zondik_core.Library().find_page(url)
+            if not c:
+                return {"status": "not_found", "url": zondik_core.normalize(url) or url}
+            return {"status": "success", "crawl_id": c.id, "url": hit[0]}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def get_pending_open(self):
+        u, self.pending_open_url = getattr(self, "pending_open_url", None), None
+        return {"url": u}
+
+    def zondik_status(self, extension_ids=None):
+        """Registers the ZONDik module with the given extension IDs and reports the result."""
+        try:
+            import zondik_register
+            ids = extension_ids if extension_ids is not None else _saved_extension_ids()
+            res = zondik_register.register(ids)
+            self.zondik_registration = res
+            return res
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def _watch_open_requests(self):
+        """ZONDik "open" while the window is already open: a small request file, picked up here."""
+        path = os.path.join(platform_utils.data_dir(), "open_request.json")
+
+        def loop():
+            while True:
+                try:
+                    if os.path.exists(path):
+                        with open(path, encoding="utf-8") as f:
+                            req = json.load(f)
+                        os.remove(path)
+                        url = req.get("url")
+                        if url and time.time() - float(req.get("ts", 0)) < 120 and self.window:
+                            try:
+                                self.window.restore()
+                                self.window.show()
+                            except Exception:
+                                pass
+                            self.window.evaluate_js(f"window.onOpenUrl && window.onOpenUrl({json.dumps(url)})")
+                except Exception as e:
+                    log_startup(f"open request: {e}")
+                time.sleep(1.0)
+
+        threading.Thread(target=loop, daemon=True).start()
 
     def _control(self, cmd):
         if self.worker_crawl_id:
@@ -628,6 +804,7 @@ class Api:
                         for r in batch:
                             if sem and r.get("url") in sem:
                                 r.update(sem[r["url"]])
+                            _flatten_row(r)
                             yield r
                 if total:
                     return list(keys), gen(), total
@@ -783,24 +960,55 @@ def _set_windows_app_id():
 
 
 def _hold_ui_mutex():
-    """Lets the background worker know that the window is already open."""
+    """Lets the background worker / ZONDik know that the window is already open.
+    -> (handle, already_open)"""
     if sys.platform != "win32":
-        return platform_utils.hold_ui_lock()
+        h = platform_utils.hold_ui_lock()
+        return h, h is None and platform_utils.ui_lock_taken()
     try:
         import ctypes
-        return ctypes.windll.kernel32.CreateMutexW(None, False, "SEOZond.UI.Instance")
+        k32 = ctypes.windll.kernel32
+        h = k32.CreateMutexW(None, False, "SEOZond.UI.Instance")
+        return h, k32.GetLastError() == 183          # ERROR_ALREADY_EXISTS
     except Exception:
-        return None
+        return None, False
+
+
+def _arg_value(flag):
+    if flag in sys.argv:
+        i = sys.argv.index(flag)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return None
 
 
 def start_app():
     log_startup("start_app called")
     global _UI_MUTEX
-    _UI_MUTEX = _hold_ui_mutex()
+    open_url = _arg_value("--open-url")
+    _UI_MUTEX, already_open = _hold_ui_mutex()
+    if open_url and already_open:
+        # the window is already open: hand the page over to it instead of starting a second copy
+        try:
+            path = os.path.join(platform_utils.data_dir(), "open_request.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"url": open_url, "ts": time.time()}, f)
+            os.replace(path + ".tmp", path)
+        except Exception as e:
+            log_startup(f"open-url handover failed: {e}")
+        return
     _set_windows_app_id()
     icon_path = _app_icon_path()
     log_startup(f"Icon path: {icon_path}")
     api = Api()
+    api.pending_open_url = open_url
+    # ZONDik: (re)register the Chrome module on every start, so a moved program folder keeps working
+    try:
+        reg = api.zondik_status()
+        log_startup(f"ZONDik registration: {reg.get('status')} {reg.get('message', '')}")
+    except Exception as e:
+        log_startup(f"ZONDik registration failed: {e}")
+    api._watch_open_requests()
     log_startup("Creating webview window")
     # The UI is served from a fixed local address, so the embedded browser caches it.
     # Adding the file's modification time to the URL forces a fresh copy after every update.

@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.2.0"
 IS_WIN = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 SRC = Path(__file__).resolve().parent
@@ -52,7 +52,8 @@ COMMON_DEPS = ["pywebview", "requests", "beautifulsoup4", "lxml", "openpyxl", "g
 # Windows: Qt window + tray icon. macOS: pywebview uses the system WebKit (pyobjc comes with pywebview).
 DEPS = COMMON_DEPS + (["qtpy", "PySide6", "pystray"] if IS_WIN else [])
 
-HIDDEN = ["renderer", "llm_providers", "crawl_store", "worker", "semantic", "semdiff", "platform_utils", "PIL.Image"]
+HIDDEN = ["renderer", "llm_providers", "crawl_store", "worker", "semantic", "semdiff", "platform_utils", "PIL.Image",
+          "linkgraph", "zondik_core", "zondik_register", "version"]
 if IS_WIN:
     HIDDEN += ["pystray._win32"]
 
@@ -94,6 +95,39 @@ def pyinstaller_args():
     elif IS_MAC:
         args += ["--icon", SRC / "ui" / "icon.icns", "--osx-bundle-identifier", BUNDLE_ID]
     return args + [SRC / "main.py"]
+
+
+def build_zondik_host():
+    """ZONDik module: a small separate console program (stdlib only — no Qt, no Playwright),
+    started by Chrome through Native Messaging. -> folder with zondik_host(.exe) + _zondik."""
+    say("Збираю модуль ZONDik (zondik_host)")
+    out = SRC / "build" / "zondik_dist"
+    run([VPY, "-m", "PyInstaller", "--noconfirm", "--clean", "--console", "--onedir",
+         "--name", "zondik_host", "--contents-directory", "_zondik", "--paths", SRC,
+         "--exclude-module", "tkinter", "--exclude-module", "PyQt5", "--exclude-module", "PySide6",
+         "--exclude-module", "playwright", "--exclude-module", "webview", "--exclude-module", "numpy",
+         "--distpath", out, "--workpath", SRC / "build" / "zondik_work", "--specpath", SRC / "build",
+         SRC / "zondik_host.py"])
+    return out / "zondik_host"
+
+
+def add_zondik_host(host_dir, target):
+    """Windows: zondik_host.exe + _zondik next to SEO_ZOND.exe. Mac: SEO Zond.app/Contents/Helpers/zondik_host/."""
+    if IS_MAC:
+        dst = target / "Contents" / "Helpers" / "zondik_host"
+        if dst.exists():
+            shutil.rmtree(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(host_dir, dst, symlinks=True)
+    else:
+        for item in host_dir.iterdir():
+            d = target / item.name
+            if item.is_dir():
+                if d.exists():
+                    shutil.rmtree(d)
+                shutil.copytree(item, d)
+            else:
+                shutil.copy2(item, d)
 
 
 # ------------------------------------------------------------------ Windows
@@ -280,6 +314,11 @@ def main():
     say("Збираю програму")
     run(pyinstaller_args())
     dist = SRC / "dist" / APP_NAME
+    host = build_zondik_host()
+    if IS_MAC:
+        add_zondik_host(host, dist.parent / f"{APP_NAME}.app")     # before signing
+    else:
+        add_zondik_host(host, dist)
 
     # 3. install
     if IS_MAC and CI:

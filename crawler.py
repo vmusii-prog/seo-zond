@@ -10,6 +10,9 @@ import concurrent.futures
 import heapq
 import itertools
 
+import linkgraph
+from crawl_store import INFO_PAGE, INFO_TRANSIT
+
 # Links to files like these are never used as "transit" pages - they can't contain links
 ASSET_EXT_RE = re.compile(
     r'\.(jpe?g|png|gif|webp|svg|ico|bmp|avif|tiff?|css|js|mjs|json|xml|gz|zip|rar|7z|tar|pdf|docx?|xlsx?|pptx?|csv|'
@@ -65,6 +68,10 @@ class Crawler:
         self._cookies = {}
         self._proxy = None
         self.sitemap_follow_links = bool(self.settings.get("sitemapFollowLinks", False))
+        # 1.2: link graph, codes of every link target, post-crawl metrics
+        self.check_external = bool(self.settings.get("checkExternalLinks", True))
+        self.sitemap_found = False
+        self.sitemap_set_recorded = False
         self.follow_links = self.mode == "spider" or (self.mode == "sitemap" and self.sitemap_follow_links)
 
         self.include_rules = self._parse_rules(self.settings.get("includeRules", []))
@@ -310,8 +317,14 @@ class Crawler:
 
         session = requests.Session()
         session.headers.update({"User-Agent": user_agent})
+        session.max_redirects = 20
+        # Cookies only for the crawled site (+ its subdomains): never send them to other hosts
+        # (images on a CDN, external links, ...)
+        self.cookie_domains = self._cookie_domains()
         if cookies:
-            session.cookies.update(cookies)
+            for dom in self.cookie_domains:
+                for name, value in cookies.items():
+                    session.cookies.set(name, value, domain="." + dom, path="/")
         if proxies:
             session.proxies.update(proxies)
 
@@ -320,6 +333,17 @@ class Crawler:
         session.mount("http://", adapter)
         session.mount("https://", adapter)
         return session
+
+    def _cookie_domains(self):
+        doms = set(self.base_domains)
+        for u in self.start_urls[:2000]:
+            try:
+                h = linkgraph.bare_host(urlparse(u if "://" in u else "https://" + u).netloc)
+            except Exception:
+                h = ""
+            if h:
+                doms.add(h)
+        return doms
 
     def _workers(self):
         try:
@@ -396,6 +420,16 @@ class Crawler:
                 self.stats["message"] = self.render_status
             if self.mode == "sitemap" and not self.stats["message"]:
                 self.stats["message"] = getattr(self, "sitemap_summary", "")
+            crawl_message = self.stats["message"]
+            if self.renderer:
+                try:
+                    self.renderer.stop()
+                except Exception:
+                    pass
+                self.renderer = None
+            self._post_crawl(session)
+            extra = self.stats.pop("post_message", "")
+            self.stats["message"] = " · ".join(x for x in (crawl_message, extra) if x)
         except Exception as e:
             self.stats["message"] = f"Помилка: {e}"
             self._crashed = True
@@ -505,6 +539,7 @@ class Crawler:
             timeout_ms=_int("renderTimeoutMs", 30000),
             block_resources=bool(self.settings.get("renderBlockResources", True)),
         )
+        self.renderer.cookie_domains = set(getattr(self, "cookie_domains", ()) or ())
         try:
             self.renderer.start()
         except Exception as e:
@@ -517,6 +552,21 @@ class Crawler:
     _META_CHARSET = re.compile(rb'<meta[^>]+charset=["\']?\s*([A-Za-z0-9_\-]+)', re.I)
 
     def _fetch(self, session, url):
+        """GET with up to 3 retries on 429/503 (Retry-After respected). The response gets .zond_chain:
+        [{"url", "code"}] every hop in order (empty when there was no redirect)."""
+        for attempt in range(4):
+            response = self._fetch_once(session, url)
+            if response.status_code in (429, 503) and attempt < 3 and self.is_running:
+                time.sleep(linkgraph.retry_after_seconds(response.headers, attempt))
+                continue
+            break
+        if not hasattr(response, "zond_chain"):
+            hist = list(response.history or [])
+            response.zond_chain = ([{"url": h.url, "code": h.status_code} for h in hist] +
+                                   [{"url": response.url, "code": response.status_code}]) if hist else []
+        return response
+
+    def _fetch_once(self, session, url):
         if self.renderer:
             return self.renderer.fetch(url)
         response = session.get(url, timeout=10, allow_redirects=True)
@@ -618,6 +668,166 @@ class Crawler:
             else:
                 self.stats["message"] = "Усі доступні сторінки знайдено"
 
+    # ------------------------------------------------------------------ 1.2: after the crawl
+
+    def _post_crawl(self, session):
+        """Codes of not crawled link targets, sitemap flag, robots.txt, click depth, inlinks, Title duplicates."""
+        if not self.store:
+            return
+        meta = self.store.meta()
+        if self.mode == "sitemap":
+            self.sitemap_found = self.sitemap_found or bool(meta.get("sitemap_found"))
+        stopped = self.user_stopped
+        try:
+            # 1) sitemap for comparison only (Spider / List): nothing is added to the queue
+            if self.mode != "sitemap" and not stopped and not meta.get("sitemap_compared"):
+                self._compare_sitemap(session)
+                self.store.set_meta(sitemap_compared=True, sitemap_found=self.sitemap_found)
+            elif self.mode != "sitemap":
+                self.sitemap_found = bool(meta.get("sitemap_found"))
+            if self.mode == "sitemap":
+                self.store.set_meta(sitemap_found=self.sitemap_found)
+
+            # 2) codes for every link target that was not fetched
+            if not stopped and self.is_running_or_post():
+                self._check_link_targets(session)
+
+            # 3) robots.txt of the crawled hosts
+            robots = self._load_robots(session) if not stopped else None
+
+            # 4) metrics
+            self.stats["phase"] = "analyze"
+            self.stats["message"] = "Аналізую посилання..."
+            self._emit_progress(force=True)
+
+            def prog(msg):
+                self.stats["message"] = msg
+                self._emit_progress(force=True)
+
+            summary = linkgraph.analyze(self.store, mode=self.mode, start_urls=self.start_urls,
+                                        follow_links=self.follow_links, sitemap_found=self.sitemap_found,
+                                        robots=robots, progress=prog)
+            parts = []
+            if summary.get("title_dup_groups"):
+                parts.append(f"дублі Title: {summary['title_dup_groups']} груп")
+            if summary.get("orphans"):
+                parts.append(f"у sitemap без посилань: {summary['orphans']}")
+            if stopped:
+                parts.append("посилання не перевірялись (сканування зупинено)")
+            self.stats["post_message"] = ", ".join(parts)
+            self.stats["analysis"] = summary
+        except Exception as e:
+            self.stats["post_message"] = f"аналіз посилань не завершено: {e}"
+        finally:
+            self.stats["phase"] = "done"
+
+    def is_running_or_post(self):
+        # the crawl loop ends with is_running still True unless the user pressed Stop
+        return not self.user_stopped
+
+    def _compare_sitemap(self, session):
+        hosts = []
+        for u in self.start_urls[:50]:
+            p = urlparse(u if "://" in u else "https://" + u)
+            root = f"{p.scheme}://{p.netloc}"
+            if root not in hosts:
+                hosts.append(root)
+        if self.mode == "list" and len(hosts) > 3:
+            hosts = hosts[:3]
+        self.stats["phase"] = "sitemap"
+        self.stats["message"] = "Читаю sitemap для порівняння (у чергу не додається)..."
+        self._emit_progress(force=True)
+        pending, seen_sm = deque(), set()
+        for root in hosts:
+            for sm in self._discover_sitemaps(session, root, fallback=True):
+                if sm not in seen_sm:
+                    seen_sm.add(sm)
+                    pending.append(sm)
+        files = 0
+        total = 0
+        while pending and files < 500 and total < 1_000_000 and not self.user_stopped:
+            sm = pending.popleft()
+            files += 1
+            children, locs, err = self._fetch_sitemap(session, sm)
+            for c in children:
+                if c not in seen_sm:
+                    seen_sm.add(c)
+                    pending.append(c)
+            urls = [n for n in (self._normalize(l) for l, _ in locs) if n]
+            if urls:
+                self.store.add_sitemap_urls(urls)
+                self.sitemap_found = True
+                total += len(urls)
+            self.stats["message"] = f"Sitemap для порівняння: файлів {files}, URL {total}"
+            self._emit_progress()
+            self.store.maybe_flush()
+        self.store.flush(force=True)
+
+    def _check_link_targets(self, session):
+        """HEAD (GET without body on 403/405/501) for every link target nobody fetched."""
+        store = self.store
+        store.flush(force=True)
+        with store._db:
+            rows = store.conn.execute(
+                "SELECT DISTINCT u.url FROM links l JOIN link_urls u ON u.id = l.dst "
+                "LEFT JOIN url_info i ON i.id = l.dst WHERE i.id IS NULL AND l.kind <> 2").fetchall()
+            rows += store.conn.execute(
+                "SELECT i.final_url FROM url_info i LEFT JOIN link_urls u ON u.url = i.final_url "
+                "LEFT JOIN url_info f ON f.id = u.id WHERE i.redirects > 0 AND f.id IS NULL").fetchall()
+            # sitemap URLs nobody crawled (e.g. orphans): their code too
+            rows += store.conn.execute(
+                "SELECT u.url FROM sitemap_urls s JOIN link_urls u ON u.id = s.id "
+                "LEFT JOIN url_info i ON i.id = s.id WHERE i.id IS NULL LIMIT 20000").fetchall()
+        todo = []
+        seen = set()
+        for (u,) in rows:
+            if not u or u in seen:
+                continue
+            seen.add(u)
+            if self._is_excluded(u) and linkgraph.bare_host(urlparse(u).netloc) in self.base_domains:
+                continue          # Exclude rules: the user asked never to touch these
+            todo.append(u)
+        if not todo:
+            return
+        self.stats["phase"] = "links"
+        self.stats["message"] = f"Перевіряю коди посилань: 0 з {len(todo)}"
+        self._emit_progress(force=True)
+        base = set(self.base_domains) or set(self.cookie_domains)
+
+        def progress(done, total):
+            self.stats["message"] = f"Перевіряю коди посилань: {done} з {total}"
+            self._emit_progress()
+            store.maybe_flush()
+
+        checker = linkgraph.LinkChecker(session, base, check_external=self.check_external,
+                                        workers=min(16, max(4, self._workers() * 2)), proxy=self._proxy,
+                                        stop=lambda: self.user_stopped, progress=progress)
+        done = checker.run(todo, lambda url, info: store.add_url_info(url, info))
+        store.flush(force=True)
+        if not self.check_external:
+            self.stats["links_note"] = "зовнішні посилання не перевірялись (вимкнено в налаштуваннях)"
+        return done
+
+    def _load_robots(self, session):
+        token = linkgraph.robots_token(self.settings.get("botType", "google_desktop"))
+        rules = {}
+        hosts = set()
+        with self.store._db:
+            for (u,) in self.store.conn.execute(
+                    "SELECT u.url FROM url_info i JOIN link_urls u ON u.id = i.id WHERE i.crawled = 1 LIMIT 200000"):
+                try:
+                    hosts.add((urlparse(u).scheme, urlparse(u).netloc.lower()))
+                except Exception:
+                    pass
+        for scheme, host in list(hosts)[:20]:
+            try:
+                r = session.get(f"{scheme}://{host}/robots.txt", timeout=15)
+                text = r.text if r.status_code < 400 else ""
+            except Exception:
+                text = ""
+            rules[host] = linkgraph.RobotsRules(text, token)
+        return rules
+
     # ------------------------------------------------------------------ sitemap
 
     @staticmethod
@@ -625,7 +835,7 @@ class Crawler:
         path = urlparse(url).path.lower()
         return path.endswith((".xml", ".xml.gz", ".gz", ".txt")) or "sitemap" in path
 
-    def _discover_sitemaps(self, session, url):
+    def _discover_sitemaps(self, session, url, fallback=True):
         """For a site URL: read Sitemap: lines from robots.txt, fallback to /sitemap.xml"""
         p = urlparse(url)
         root = f"{p.scheme}://{p.netloc}"
@@ -752,6 +962,9 @@ class Crawler:
                             seen_sm.add(c)
                             pending.append(c)
                     locs_total += len(locs)
+                    if self.store and locs:
+                        self.store.add_sitemap_urls([n for n in (self._normalize(l) for l, _ in locs) if n])
+                        self.sitemap_found = True
                     with self.lock:
                         for loc, lastmod in locs:
                             url = self._normalize(loc)
@@ -882,36 +1095,59 @@ class Crawler:
             "productCount": "-"
         }
         new_links = []
-        
+        info = {"crawled": INFO_TRANSIT if light else INFO_PAGE}
+
         try:
             parsed_url = urlparse(url)
             result["depth"] = len([p for p in parsed_url.path.split('/') if p])
             
-            response = self._fetch(session, url)
+            try:
+                response = self._fetch(session, url)
+            except Exception as e:
+                etype = linkgraph.classify_error(e)
+                result["status"] = f"Error: {str(e)}"
+                result["code"] = "-"
+                result["redirects"] = 0
+                result["error_type"] = linkgraph.ERROR_UA.get(etype, etype)
+                info.update(code=None, final=None, error=etype)
+                self._save_info(url, info)
+                return result, new_links
             result["status"] = response.status_code
-            
+            chain = getattr(response, "zond_chain", [])
+            result["code"] = chain[0]["code"] if chain and chain[0].get("code") is not None else response.status_code
+            result["redirects"] = max(0, len(chain) - 1)
+            if chain:
+                result["chain"] = chain
+            xr = response.headers.get("X-Robots-Tag")
+            if xr:
+                result["x_robots"] = xr
+            final_norm = self._normalize(response.url) or url
+            info.update(code=result["code"], final=response.status_code, final_url=final_norm,
+                        redirects=result["redirects"], chain=chain, x_robots=xr)
+
             if response.history:
                 result["redirect"] = response.url
-                
-            if light:
-                soup = BeautifulSoup(response.text, 'lxml', parse_only=SoupStrainer(['a', 'base']))
-            else:
-                soup = BeautifulSoup(response.text, 'lxml')
-            
-            # Spider link extraction (relative links resolve against the final URL after redirects)
-            if self.follow_links and "html" in response.headers.get("Content-Type", "").lower():
-                base_url = response.url or url
-                base_tag = soup.find('base', href=True)
-                if base_tag:
-                    base_url = urljoin(base_url, base_tag['href'].strip())
-                for a_tag in soup.find_all('a', href=True):
-                    href = a_tag['href'].strip()
-                    if href and not href.startswith(('javascript:', 'mailto:', 'tel:', '#')):
-                        new_links.append(urljoin(base_url, href))
+                # the redirect target is a page of its own: crawl it like any found link
+                new_links.append(response.url)
+
+            is_html = "html" in response.headers.get("Content-Type", "").lower() or (
+                not response.headers.get("Content-Type") and response.text[:1000].lstrip().startswith("<"))
+
+            # Every <a href> with anchor / zone / rel (also on transit pages). Relative links resolve
+            # against the final URL after redirects; the links belong to that final page.
+            if is_html and (self.store or self.follow_links):
+                links, follow = linkgraph.extract_links(response.text, response.url or url)
+                if self.follow_links:
+                    new_links.extend(follow)
+                if self.store and links:
+                    self.store.add_links(final_norm, links)
 
             # Transit pages are only used to discover links: skip all the heavy extraction
             if light:
+                self._save_info(url, info)
                 return result, new_links
+
+            soup = BeautifulSoup(response.text, 'lxml')
 
             # Basic tags
             title_tag = soup.find('title')
@@ -929,6 +1165,9 @@ class Crawler:
             robots_tag = soup.find('meta', attrs={'name': 'robots'})
             if robots_tag and robots_tag.has_attr('content') and 'noindex' in robots_tag['content'].lower():
                 result["noindex"] = "Так"
+                info["meta_noindex"] = True
+            info["canonical"] = result["canonical"]
+            info["title"] = result["title"]
                 
             self._apply_url_rules(result, url)
 
@@ -1047,7 +1286,15 @@ class Crawler:
         except Exception as e:
             result["status"] = f"Error: {str(e)}"
             
+        self._save_info(url, info)
         return result, new_links
+
+    def _save_info(self, url, info):
+        if self.store:
+            try:
+                self.store.add_url_info(url, info)
+            except Exception:
+                pass
 
     @staticmethod
     def _main_text(soup, limit=6000):
