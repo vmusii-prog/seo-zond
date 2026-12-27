@@ -15,7 +15,7 @@ import sys
 HOST_NAME = "ua.seozond.zondik"
 # ID of the ZONDik extension in the Chrome Web Store. Extra IDs (an unpacked development copy, ...) can be
 # added in the program: Інтеграції -> ZONDik (setting "zondikExtensionIds").
-DEFAULT_EXTENSION_IDS = ["fohkoapkmokiglglkchdidpcklkognpo"]   # ZONDik (Chrome Web Store / unpacked build)
+DEFAULT_EXTENSION_IDS = ["fhdglnejelpalmeiakhoohbeejcllcno"]   # ZONDik in the Chrome Web Store
 _ID_RE = re.compile(r"^[a-p]{32}$")
 
 IS_WIN = sys.platform == "win32"

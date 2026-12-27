@@ -8,7 +8,7 @@ port.postMessage({ id: 1, type: 'ping', v: 1 });
 port.onMessage.addListener(msg => { /* msg.id — той самий id, що в запиті */ });
 ```
 
-Потрібен дозвіл `"nativeMessaging"` у manifest.json розширення. У `allowed_origins` модуля вбудовано ID `fohkoapkmokiglglkchdidpcklkognpo`; додаткові ID (тестові збірки) можна вписати в SEO Zond → Інтеграції → Плагін ZONDik.
+Потрібен дозвіл `"nativeMessaging"` у manifest.json розширення. У `allowed_origins` модуля вбудовано ID `fhdglnejelpalmeiakhoohbeejcllcno`; додаткові ID (тестові збірки) можна вписати в SEO Zond → Інтеграції → Плагін ZONDik.
 
 Кожна відповідь має `id` із запиту та `ok: true|false`. При `ok: false` є `error`:
 
