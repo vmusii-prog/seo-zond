@@ -267,7 +267,41 @@ class RobotsRules:
 
 
 def robots_token(bot_type):
-    return {"google_desktop": "googlebot", "google_mobile": "googlebot", "bing": "bingbot"}.get(bot_type, "*")
+    """robots.txt group used for the 'closed in robots.txt' check: always Googlebot's — the audit is about Google."""
+    return "googlebot"
+
+
+# ------------------------------------------------------------------ User-Agent
+
+BOT_HOME = "https://gitlab.com/vladmusii24/seo-zond"
+_CHROME = "Chrome/131.0.0.0"
+
+
+def user_agent_for(settings):
+    """The crawl's User-Agent. Search engine bots are NOT imitated: Cloudflare and other firewalls compare
+    "Googlebot" / "bingbot" with the engines' official IP ranges and block the fake ones
+    ("Anomaly:Header:User-Agent - Fake Google Bot")."""
+    try:
+        from version import VERSION
+    except Exception:
+        VERSION = "1"
+    bot = f"SEOZondBot/{VERSION}; +{BOT_HOME}"
+    kind = (settings or {}).get("botType") or "seozond"
+    desktop = f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) {_CHROME} Safari/537.36"
+    mobile = f"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) {_CHROME} Mobile Safari/537.36"
+    if kind == "custom":
+        custom = str((settings or {}).get("customUserAgent") or "").strip()
+        return custom or f"Mozilla/5.0 (compatible; {bot})"
+    return {
+        "seozond": f"Mozilla/5.0 (compatible; {bot})",
+        "seozond_mobile": f"{mobile} (compatible; {bot})",
+        "chrome": desktop,
+        "chrome_mobile": mobile,
+    }.get(BOT_MIGRATE.get(kind, kind), f"Mozilla/5.0 (compatible; {bot})")
+
+
+# settings of 1.2.3 and older: Google / Bing imitation -> our own bot (desktop / mobile)
+BOT_MIGRATE = {"google_desktop": "seozond", "google_mobile": "seozond_mobile", "bing": "seozond"}
 
 
 # ------------------------------------------------------------------ link checker

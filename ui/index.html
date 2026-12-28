@@ -559,8 +559,8 @@
 
             <!-- Data Table -->
             <div class="flex-1 overflow-auto relative" @scroll.passive="onTableScroll($event)">
-                <div x-show="tableBusy" x-cloak class="zond-busy" x-transition.opacity.duration.120ms>
-                    <div class="zond-busy-box"><span class="zond-spinner"></span><span x-text="busyText"></span></div>
+                <div x-ref="busy" class="zond-busy" style="display: none;">
+                    <div class="zond-busy-box"><span class="zond-spinner"></span><span class="zond-busy-text">Завантаження…</span></div>
                 </div>
                 <table>
                     <thead>
@@ -1087,14 +1087,15 @@
                 <div x-show="activeSettings === 'bot'">
                     <div class="mb-5">
                         <label class="block text-xs font-bold text-gray-700 mb-1">User-Agent (Бот)</label>
-                        <select x-model="settings.botType" class="input-box w-full mb-2">
-                            <option value="google_desktop">Google Bot (Desktop)</option>
-                            <option value="google_mobile">Google Bot (Mobile)</option>
-                            <option value="bing">Bing Bot</option>
-                            <option value="chrome">Chrome Desktop</option>
-                            <option value="custom">Custom</option>
+                        <select x-model="settings.botType" @change="persistSettings()" class="input-box w-full mb-2">
+                            <option value="seozond">SEO Zond Bot (рекомендовано)</option>
+                            <option value="seozond_mobile">SEO Zond Bot, мобільний</option>
+                            <option value="chrome">Chrome (комп'ютер)</option>
+                            <option value="chrome_mobile">Chrome (смартфон)</option>
+                            <option value="custom">Свій User-Agent</option>
                         </select>
-                        <input type="text" x-model="settings.customUserAgent" x-show="settings.botType === 'custom'" class="input-box w-full" placeholder="Введіть User-Agent">
+                        <input type="text" x-model="settings.customUserAgent" x-show="settings.botType === 'custom'" @input.debounce.500ms="persistSettings()" class="input-box w-full" placeholder="Введіть User-Agent">
+                        <p class="text-xs text-gray-500 mt-1"><b>SEO Zond Bot</b> чесно представляється сайтам як <code>SEOZondBot</code> з посиланням на програму — його легко дозволити в Cloudflare чи іншому захисті одним правилом («User Agent contains SEOZondBot»). Googlebot і Bingbot програма більше не імітує: Cloudflare звіряє їх з офіційними IP Google / Bing і блокує підробку (403, «Fake Google Bot»). Закриття в robots.txt у колонці «Індексується» все одно перевіряється за правилами для Googlebot.</p>
                     </div>
 
                     <div class="border-t border-gray-200 pt-4">
@@ -1800,7 +1801,7 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
-                appVersion: '1.2.3',
+                appVersion: '1.2.4',
                 currentCrawlId: null,
                 _syncPause: false,
                 semFilter: '',
@@ -1936,7 +1937,7 @@
                     semContext: 'none',
                     semJudge: false,
                     semJudgeMax: 200,
-                    botType: 'google_desktop',
+                    botType: 'seozond',
                     customUserAgent: '',
                     cookies: [], 
                     speed: 5,
@@ -2069,6 +2070,11 @@
                     if (!v || v === '-') return '';
                     return v.split(' | ').map(x => x.split(':')[0]).join(', ');
                 },
+                migrateBot() {
+                    // 1.2.4: Googlebot / Bingbot imitation was removed (Cloudflare blocks fake search engine bots)
+                    const m = { google_desktop: 'seozond', google_mobile: 'seozond_mobile', bing: 'seozond' };
+                    if (m[this.settings.botType]) { this.settings.botType = m[this.settings.botType]; this.persistSettings(); }
+                },
                 colOn(k) { return !(this.settings.hiddenColumns || []).includes(k); },
                 toggleCol(k) {
                     const h = (this.settings.hiddenColumns || []).slice();
@@ -2182,14 +2188,25 @@
                 },
 
                 async withBusy(text, fn) {
-                    // show the loader first, let it paint, then do the heavy re-render
-                    this.busyText = text || 'Завантаження…';
+                    // The loader is switched on directly in the DOM, right in the click — not through Alpine,
+                    // whose update (and fade-in) would only come after the heavy work has already frozen the window.
+                    const el = this.$refs.busy;
+                    if (this._busyDepth) { fn(); return; }
+                    this._busyDepth = 1;
+                    if (el) {
+                        el.querySelector('.zond-busy-text').textContent = text || 'Завантаження…';
+                        el.style.display = 'block';
+                        void el.offsetHeight;                       // apply it now
+                    }
                     this.tableBusy = true;
-                    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    // wait until the loader is really on the screen: next frame + a moment for the compositor
+                    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
                     try { fn(); } finally {
-                        await this.$nextTick();
-                        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+                        await this.$nextTick();                     // Alpine has rebuilt the table
+                        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // and it is painted
+                        if (el) el.style.display = 'none';
                         this.tableBusy = false;
+                        this._busyDepth = 0;
                     }
                 },
                 refreshOverview(now) {
@@ -2282,6 +2299,7 @@
                                     delete res.settings.productCountRule;
                                 }
                                 this.settings = { ...this.settings, ...res.settings };
+                                this.migrateBot();
                                 this.applyTheme();
                             }
                             this.checkInterruptedCrawl();
@@ -2810,6 +2828,7 @@
                                 this.stats = res.data.stats || { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0 };
                                 if (res.data.settings) {
                                     this.settings = { ...this.settings, ...res.data.settings };
+                                    this.migrateBot();
                                     this.persistSettings();
                                 }
                                 this.geminiRawText = '';

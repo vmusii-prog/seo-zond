@@ -292,17 +292,7 @@ class Crawler:
     # ------------------------------------------------------------------ session
 
     def _build_session(self):
-        bot_type = self.settings.get("botType", "google_desktop")
-        user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-
-        if bot_type == "google_desktop":
-            user_agent = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
-        elif bot_type == "google_mobile":
-            user_agent = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
-        elif bot_type == "bing":
-            user_agent = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
-        elif bot_type == "custom":
-            user_agent = self.settings.get("customUserAgent", user_agent) or user_agent
+        user_agent = linkgraph.user_agent_for(self.settings)
 
         cookies = {}
         for cookie in self.settings.get("cookies", []):
@@ -815,7 +805,7 @@ class Crawler:
         return done
 
     def _load_robots(self, session):
-        token = linkgraph.robots_token(self.settings.get("botType", "google_desktop"))
+        token = "googlebot"     # indexability is about Google, whatever User-Agent the crawl itself used
         rules = {}
         hosts = set()
         with self.store._db:
