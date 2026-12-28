@@ -327,6 +327,16 @@
         html.dark .ov-verdict.is-ok { background: rgba(22,163,74,.14); color: #86efac; }
         html.dark .sev-high { background: rgba(220,38,38,.18); color: #fca5a5; } html.dark .sev-med { background: rgba(234,88,12,.18); color: #fdba74; }
         html.dark .sev-low { background: rgba(255,255,255,.08); color: #c3c9da; } html.dark .sev-info, html.dark .sev-ok { background: rgba(22,163,74,.16); color: #86efac; }
+        .zond-busy { position: sticky; top: 0; left: 0; z-index: 30; height: 0; overflow: visible; }
+        .zond-busy::before { content: ""; position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; background: rgba(255,255,255,.55); }
+        html.dark .zond-busy::before { background: rgba(10,14,30,.45); }
+        .zond-busy-box { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+                         background: #fff; border: 1px solid #e3e6ea; border-radius: 999px; padding: 8px 16px 8px 10px; font-size: 12px; color: #374151;
+                         box-shadow: 0 6px 24px rgba(16,24,40,.12); white-space: nowrap; }
+        html.dark .zond-busy-box { background: var(--bg-panel); border-color: rgba(255,255,255,.1); color: #e5e9f5; }
+        .zond-spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(37,99,235,.18); border-top-color: #2563eb;
+                        animation: zond-spin .7s linear infinite; will-change: transform; }
+        @keyframes zond-spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col" x-data="appData()" x-init="initApp()">
@@ -510,8 +520,8 @@
             <!-- Search Bar (Ctrl+F) -->
             <div x-show="showSearch" x-transition class="bg-blue-50 border-b border-blue-200 px-4 py-2 flex items-center gap-2">
                 <i class="ph ph-magnifying-glass text-blue-500"></i>
-                <input type="text" x-model="searchQuery" x-ref="searchInput" class="input-box flex-1 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Пошук по таблиці (текст або URL)..." @keydown.escape="showSearch = false; searchQuery = ''">
-                <button @click="showSearch = false; searchQuery = ''" class="text-gray-500 hover:text-red-500 px-2"><i class="ph ph-x font-bold"></i></button>
+                <input type="text" x-model="searchDraft" @input.debounce.350ms="withBusy('Шукаю…', () => { searchQuery = searchDraft; })" x-ref="searchInput" class="input-box flex-1 border-blue-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Пошук по таблиці (текст або URL)..." @keydown.escape="showSearch = false; searchDraft = ''; searchQuery = ''">
+                <button @click="showSearch = false; searchDraft = ''; searchQuery = ''" class="text-gray-500 hover:text-red-500 px-2"><i class="ph ph-x font-bold"></i></button>
             </div>
             
             <!-- Interrupted crawl banner -->
@@ -539,7 +549,7 @@
             <div x-show="hasSemantic" x-cloak class="px-4 py-1.5 border-b border-gray-200 bg-white flex items-center gap-2 text-[11px]">
                 <i class="ph ph-graph text-gray-400"></i>
                 <template x-for="f in [{v:'', l:'Усі'}, {v:'dup', l:'Дублі'}, {v:'narrow', l:'Уточнення'}, {v:'variants', l:'Різні варіанти (відсіяно)'}, {v:'topic', l:'Схожа тема'}, {v:'low', l:'Низька релевантність'}]" :key="f.v">
-                    <button type="button" @click="semFilter = f.v; displayLimit = 5000" class="px-2 py-0.5 rounded border"
+                    <button type="button" @click="withBusy('Відбираю сторінки…', () => { semFilter = f.v; displayLimit = 300; })" class="px-2 py-0.5 rounded border"
                             :class="semFilter === f.v ? 'border-blue-500 text-blue-600 bg-blue-50 font-semibold' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">
                         <span x-text="f.l"></span><span x-show="f.v" class="ml-1 text-gray-400" x-text="'(' + semCount(f.v) + ')'"></span>
                     </button>
@@ -548,7 +558,10 @@
             </div>
 
             <!-- Data Table -->
-            <div class="flex-1 overflow-auto relative">
+            <div class="flex-1 overflow-auto relative" @scroll.passive="onTableScroll($event)">
+                <div x-show="tableBusy" x-cloak class="zond-busy" x-transition.opacity.duration.120ms>
+                    <div class="zond-busy-box"><span class="zond-spinner"></span><span x-text="busyText"></span></div>
+                </div>
                 <table>
                     <thead>
                         <tr>
@@ -570,6 +583,9 @@
                             </template>
                             <template x-if="hasSemantic">
                                 <th style="width: 100px; text-align: center;" @click="sortBy('semSimilarity')" :class="{'active-sort': sortKey === 'semSimilarity'}" title="Семантична схожість 0–1 з найближчою сторінкою">Схожість<span class="sort-icon" x-text="getSortIcon('semSimilarity')"></span></th>
+                            </template>
+                            <template x-if="hasSemantic">
+                                <th style="width: 110px; text-align: center;" @click="sortBy('semScore')" :class="{'active-sort': sortKey === 'semScore'}" title="Загальна оцінка: схожість тексту, Title цілком, Title по словах і вкладеність URL (ваги — в «Інтеграції → Семантика»)">Ймовірність дубля<span class="sort-icon" x-text="getSortIcon('semScore')"></span></th>
                             </template>
                             <template x-if="hasSemantic">
                                 <th style="width: 130px;" @click="sortBy('semVerdict')" :class="{'active-sort': sortKey === 'semVerdict'}" title="Дубль / Ймовірний дубль / Уточнення / Різні варіанти / Схожа тема">Вердикт<span class="sort-icon" x-text="getSortIcon('semVerdict')"></span></th>
@@ -634,6 +650,9 @@
                                     <td style="text-align: center;" class="text-gray-700" x-text="item.semSimilarity !== undefined ? item.semSimilarity.toFixed(3) : ''"></td>
                                 </template>
                                 <template x-if="hasSemantic">
+                                    <td style="text-align: center;" class="font-semibold" :class="item.semScore >= (settings.semDupScore || 85) ? 'text-red-600' : (item.semScore >= (settings.semProbScore || 70) ? 'text-orange-600' : 'text-gray-500')" x-text="(item.semScore !== undefined && item.semScore !== '') ? item.semScore + '%' : ''"></td>
+                                </template>
+                                <template x-if="hasSemantic">
                                     <td :class="verdictClass(item.semVerdict)" x-text="item.semVerdict || ''"></td>
                                 </template>
                                 <template x-if="hasSemantic">
@@ -693,7 +712,7 @@
                 <span x-show="stats.message" class="ml-3 truncate text-gray-600" x-text="'· ' + stats.message" :title="stats.message"></span>
                 <span x-show="filteredAndSortedResults.length > displayLimit" class="ml-auto whitespace-nowrap pl-3">
                     Показано <span x-text="displayLimit"></span> з <span x-text="filteredAndSortedResults.length"></span> (експорт містить усі)
-                    <button @click="displayLimit += 5000" class="text-blue-600 hover:underline ml-1">Показати ще</button>
+                    <button @click="withBusy('Показую ще…', () => { displayLimit += 300; })" class="text-blue-600 hover:underline ml-1">Показати ще</button>
                 </span>
             </div>
         </div>
@@ -1352,6 +1371,21 @@
                             <label>Поріг схожості (0.5–1)
                                 <input type="number" min="0.5" max="1" step="0.01" x-model.number="settings.semThreshold" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1">
                             </label>
+                            <div class="col-span-2 rounded border border-gray-200 p-3 mt-1">
+                                <div class="font-semibold text-gray-700 mb-1">Ймовірність дубля — з чого складається</div>
+                                <p class="text-gray-500 mb-2">Для кожної пари вище порогу схожості програма рахує загальну оцінку 0–100%: схожість тексту, Title цілком (за літерами — ловить злиті слова й скорочення), Title по словах (з урахуванням форм і опечаток) і вкладеність URL (спільні папки; якщо обидві сторінки в корені сайту, URL не враховується). Різні числа чи значення атрибута (жіночі / чоловічі) завжди дають «Різні варіанти», а різні розділи першого рівня (/women/ і /child/) — не вище «Схожа тема».</p>
+                                <div class="grid grid-cols-4 gap-2">
+                                    <label>Текст, %<input type="number" min="0" max="100" step="5" x-model.number="settings.semWeightText" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                    <label>Title цілком, %<input type="number" min="0" max="100" step="5" x-model.number="settings.semWeightTitle" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                    <label>Title по словах, %<input type="number" min="0" max="100" step="5" x-model.number="settings.semWeightWords" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                    <label>URL, %<input type="number" min="0" max="100" step="5" x-model.number="settings.semWeightUrl" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2 mt-2">
+                                    <label>«Дубль» від, %<input type="number" min="1" max="100" step="1" x-model.number="settings.semDupScore" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                    <label>«Ймовірний дубль» від, %<input type="number" min="1" max="100" step="1" x-model.number="settings.semProbScore" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1"></label>
+                                </div>
+                                <p class="text-[11px] text-gray-400 mt-2">Ваги не мусять давати в сумі 100 — рахується пропорція. Після зміни перезапустіть «Семантику»: ембединги вже збережені, тож це безкоштовно.</p>
+                            </div>
                             <label>Поріг низької релевантності
                                 <input type="text" x-model="settings.semLowThreshold" @input.debounce.500ms="persistSettings()" class="input-box w-full mt-1" placeholder="auto">
                             </label>
@@ -1766,7 +1800,7 @@
                 urlList: '',
                 sitemapUrl: '',
                 aiSuggestions: [],
-                appVersion: '1.2.2',
+                appVersion: '1.2.3',
                 currentCrawlId: null,
                 _syncPause: false,
                 semFilter: '',
@@ -1826,7 +1860,7 @@
                     { id: 'openai',   label: 'ChatGPT (OpenAI)',   keyField: 'openaiApiKey',   modelField: 'openaiModel',   keyHint: 'sk-...',     modelHint: 'gpt-5-mini' },
                     { id: 'deepseek', label: 'DeepSeek',           keyField: 'deepseekApiKey', modelField: 'deepseekModel', keyHint: 'sk-...',     modelHint: 'deepseek-chat' }
                 ],
-                displayLimit: 5000,
+                displayLimit: 300,
                 results: [],
                 stats: { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' },
                 
@@ -1851,6 +1885,11 @@
                 ovVersion: 0,
                 ovClosed: {},
                 issueFilter: '',
+                searchDraft: '',
+                colFlags: { redirects: false, titleDups: false },
+                dataVersion: 0,
+                tableBusy: false,
+                busyText: '',
                 
                 exportStatus: 'idle',
                 exportMessage: '',
@@ -1889,6 +1928,8 @@
                     embedSource: 'text',
                     ollamaUrl: 'http://localhost:11434',
                     semThreshold: 0.95,
+                    semWeightText: 40, semWeightTitle: 20, semWeightWords: 20, semWeightUrl: 20,
+                    semDupScore: 85, semProbScore: 70,
                     semLowThreshold: 'auto',
                     semSameLanguage: true,
                     semIndexableOnly: true,
@@ -1961,65 +2002,56 @@
                 },
 
                 get filteredAndSortedResults() {
-                    const _trackLen = this.results.length; // Force Alpine to track array mutations
-                    const _sk = this.sortKey;
-                    const _sd = this.sortDirection;
-                    const _sq = this.searchQuery;
-                    const _sf = this.semFilter;
-                    const _cf = this.codeFilter;
-                    const _if = this.issueFilter;
-                    const _ov = this.ovVersion;
-                    
-                    if (_sq.trim() === '' && _sd === 'none' && !_sf && !_cf && !_if) {
-                        return this.results;
+                    // Cached: the table, the counters and the "show more" line all ask for this several times per render
+                    const _len = this.results.length, _sk = this.sortKey, _sd = this.sortDirection, _sq = this.searchQuery,
+                          _sf = this.semFilter, _cf = this.codeFilter, _if = this.issueFilter, _ov = this.ovVersion, _dv = this.dataVersion;
+                    const key = [_len, _sk, _sd, _sq, _sf, _cf, _if, _ov, _dv].join('\u0001');
+                    const c = window.__zondFsr;
+                    if (c && c.key === key && c.src === this.results) return c.res;
+
+                    const raw = window.Alpine && Alpine.raw ? Alpine.raw(this.results) : this.results;
+                    let res = raw;
+                    if (_sq.trim() !== '' || _sd !== 'none' || _sf || _cf || _if) {
+                        if (_sf) res = res.filter(r => this.semMatch(r, _sf));
+                        if (_cf) res = res.filter(r => this.codeMatch(r, _cf));
+                        if (_if) res = res.filter(r => window.ZondOverview.test(_if, r));
+                        if (_sq.trim() !== '') {
+                            const q = _sq.toLowerCase();
+                            res = res.filter(item => {
+                                for (const k in item) { const v = item[k]; if (v !== null && v !== undefined && String(v).toLowerCase().includes(q)) return true; }
+                                return false;
+                            });
+                        }
+                        if (_sk && _sd !== 'none') {
+                            const dir = _sd === 'asc' ? 1 : -1;
+                            const keyed = res.map(r => {
+                                let v = r[_sk]; v = (v === undefined || v === null) ? '' : v;
+                                const n = (v !== '' && !isNaN(v)) ? Number(v) : null;
+                                return { r, n, s: n === null ? String(v).toLowerCase() : '' };
+                            });
+                            keyed.sort((a, b) => {
+                                if (a.n !== null && b.n !== null) return (a.n - b.n) * dir;
+                                if (a.n !== null) return -dir; if (b.n !== null) return dir;
+                                return a.s < b.s ? -dir : (a.s > b.s ? dir : 0);
+                            });
+                            res = keyed.map(k => k.r);
+                        }
                     }
-                    
-                    let res = this.results;
-                    if (_sf) res = res.filter(r => this.semMatch(r, _sf));
-                    if (_cf) res = res.filter(r => this.codeMatch(r, _cf));
-                    if (_if) res = res.filter(r => window.ZondOverview.test(_if, r));
-                    
-                    // Filter
-                    if (this.searchQuery.trim() !== '') {
-                        const q = this.searchQuery.toLowerCase();
-                        res = res.filter(item => {
-                            return Object.values(item).some(val => 
-                                val !== null && val !== undefined && String(val).toLowerCase().includes(q)
-                            );
-                        });
-                    }
-                    
-                    // Sort
-                    if (this.sortKey && this.sortDirection !== 'none') {
-                        res = res.slice().sort((a, b) => {
-                            let valA = a[this.sortKey] || '';
-                            let valB = b[this.sortKey] || '';
-                            
-                            // Try numeric sort if both are numbers
-                            if (!isNaN(valA) && !isNaN(valB)) {
-                                valA = Number(valA);
-                                valB = Number(valB);
-                            } else {
-                                valA = String(valA).toLowerCase();
-                                valB = String(valB).toLowerCase();
-                            }
-                            
-                            if (valA < valB) return this.sortDirection === 'asc' ? -1 : 1;
-                            if (valA > valB) return this.sortDirection === 'asc' ? 1 : -1;
-                            return 0;
-                        });
-                    }
-                    
+                    window.__zondFsr = { key, src: this.results, res };
                     return res;
                 },
 
-                get hasRedirects() {
-                    const _l = this.results.length;
-                    return this.results.some(r => (r.redirects || 0) > 0 || this.isRedirect(r));
-                },
-                get hasTitleDups() {
-                    const _l = this.results.length;
-                    return this.results.some(r => (r.title_dup_count || 0) > 1);
+                get hasRedirects() { return this.colFlags.redirects; },
+                get hasTitleDups() { return this.colFlags.titleDups; },
+                updateColFlags() {
+                    const raw = window.Alpine && Alpine.raw ? Alpine.raw(this.results) : this.results;
+                    let red = false, dup = false;
+                    for (const r of raw) {
+                        if (!red && ((r.redirects || 0) > 0 || this.isRedirect(r))) red = true;
+                        if (!dup && (r.title_dup_count || 0) > 1) dup = true;
+                        if (red && dup) break;
+                    }
+                    if (red !== this.colFlags.redirects || dup !== this.colFlags.titleDups) this.colFlags = { redirects: red, titleDups: dup };
                 },
                 firstCode(r) { return r.code !== undefined ? r.code : r.status; },
                 isRedirect(r) { const n = this._num(this.firstCode(r)); return n !== null && n >= 300 && n < 400; },
@@ -2083,6 +2115,7 @@
                     if (!Object.keys(m).length) return;
                     for (const r of this.results) { const x = m[r.url]; if (x) Object.assign(r, x); }
                     this.results = this.results.slice();
+                    this.dataVersion++;
                     this.refreshOverview(true);
                 },
                 async openPagePanel(item, tab) {
@@ -2143,17 +2176,30 @@
                         await this.openCrawl(loc.crawl_id);
                         for (let i = 0; i < 150 && this.status === 'running'; i++) await new Promise(r => setTimeout(r, 200));
                     }
-                    this.searchQuery = ''; this.codeFilter = ''; this.semFilter = '';
+                    this.searchQuery = ''; this.searchDraft = ''; this.codeFilter = ''; this.semFilter = '';
                     const item = this.results.find(r => r.url === loc.url) || { url: loc.url };
                     this.openPagePanel(item);
                 },
 
+                async withBusy(text, fn) {
+                    // show the loader first, let it paint, then do the heavy re-render
+                    this.busyText = text || 'Завантаження…';
+                    this.tableBusy = true;
+                    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    try { fn(); } finally {
+                        await this.$nextTick();
+                        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+                        this.tableBusy = false;
+                    }
+                },
                 refreshOverview(now) {
                     if (this._ovTimer) return;
                     const run = () => {
                         this._ovTimer = null;
                         this._ovAt = Date.now();
-                        this.ov = window.ZondOverview.compute(this.results, { orphans: this.analysis ? (this.analysis.orphans || 0) : 0 });
+                        const raw = window.Alpine && Alpine.raw ? Alpine.raw(this.results) : this.results;
+                        this.updateColFlags();
+                        this.ov = window.ZondOverview.compute(raw, { orphans: this.analysis ? (this.analysis.orphans || 0) : 0 });
                         this.ovVersion++;
                     };
                     // while crawling: at most every 3 s; otherwise right away
@@ -2165,12 +2211,14 @@
                     if (typeof i === 'object' && i.special === 'orphans') { if (i.count) this.openOrphans(); return; }
                     if (typeof i === 'object' && !i.count) return;
                     if (this.issueFilter === id) { this.clearIssue(); return; }
-                    if (!this.issueFilter) this._issueScroll = (document.querySelector('.flex-1.overflow-auto.relative') || {}).scrollTop || 0;
-                    this.issueFilter = id; this.displayLimit = 5000;
-                    const el = document.querySelector('.flex-1.overflow-auto.relative'); if (el) el.scrollTop = 0;
+                    if (!this.issueFilter) { this._issueScroll = (document.querySelector('.flex-1.overflow-auto.relative') || {}).scrollTop || 0; this._issueLimit = this.displayLimit; }
+                    this.withBusy('Відбираю сторінки…', () => {
+                        this.issueFilter = id; this.displayLimit = 300;
+                        const el = document.querySelector('.flex-1.overflow-auto.relative'); if (el) el.scrollTop = 0;
+                    });
                 },
                 clearIssue() {
-                    this.issueFilter = '';
+                    this.withBusy('Повертаю всі сторінки…', () => { this.issueFilter = ''; this.displayLimit = Math.max(300, this._issueLimit || 300); });
                     this.$nextTick(() => { const el = document.querySelector('.flex-1.overflow-auto.relative'); if (el) el.scrollTop = this._issueScroll || 0; });
                 },
                 issueLabel(id) { return window.ZondOverview.label(id); },
@@ -2558,7 +2606,7 @@
                     
                     this.results = [];
                     this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' };
-                    this.displayLimit = 5000;
+                    this.displayLimit = 300;
                     this.status = 'running';
                     this.geminiStatus = 'idle';
                     this.geminiHtml = '';
@@ -2630,7 +2678,7 @@
                     const cols = ['url', 'code', 'redirect', 'redirects', 'title', 'description', 'h1', 'indexable', 'index_reason',
                                   'canonical', 'hreflang', 'click_depth', 'inlinks', 'in_sitemap', 'type', 'lang', 'title_dup_count'];
                     (this.settings.xpaths || []).forEach((x, i) => cols.push(x.name || `XPath ${i + 1}`));
-                    if (this.hasSemantic) cols.push('semVerdict', 'semSimilarUrl', 'semSimilarity');
+                    if (this.hasSemantic) cols.push('semVerdict', 'semScore', 'semSimilarUrl', 'semSimilarity');
                     const rows = this.results.slice(0, 120).map(r => { const o = {}; cols.forEach(c => { if (r[c] !== undefined) o[c] = r[c]; }); return o; });
                     return { overview: { total: ov.total, pages: ov.pages, indexable: ov.indexable, checks }, rows, columns: cols,
                              total: this.results.length, mode: this.settings.crawlMode, start: this.startUrl };
@@ -2900,7 +2948,7 @@
                 _prepareForLoad() {
                     this.results = [];
                     this.stats = { total: 0, processed: 0, errors: 0, redirects: 0, noindex: 0, without_seo: 0, transit: 0, phase: '', message: '' };
-                    this.displayLimit = 5000;
+                    this.displayLimit = 300;
                     this.geminiStatus = 'idle';
                     this.geminiHtml = '';
                     this.interruptedCrawl = null;
@@ -3045,6 +3093,19 @@
                 },
 
                 sortBy(key) {
+                    this.withBusy('Сортую…', () => this._sortBy(key));
+                },
+                onTableScroll(e) {
+                    // rows are added in portions of 300 as you scroll: rendering thousands at once freezes the window
+                    const el = e.target;
+                    if (this._moreBusy || el.scrollTop + el.clientHeight < el.scrollHeight - 600) return;
+                    if (this.displayLimit >= this.filteredAndSortedResults.length) return;
+                    this._moreBusy = true;
+                    this.displayLimit += 300;
+                    this.$nextTick(() => setTimeout(() => { this._moreBusy = false; }, 50));
+                },
+                _sortBy(key) {
+                    this.displayLimit = 300;
                     if (this.sortKey !== key) {
                         this.sortKey = key;
                         this.sortDirection = 'asc';

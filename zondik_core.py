@@ -309,11 +309,19 @@ def _page_payload(c, matched, uid, row):
         st = row.get("status")
         code = st if isinstance(st, int) else None
     sem = c.semantic(matched)
+    # similar: null — semantics was never run for this crawl; [] — run, nothing similar; else every similar page
     similar = None
-    if sem and sem.get("semSimilarUrl") not in (None, "", "-"):
-        similar = {"url": sem.get("semSimilarUrl"), "title": sem.get("semSimilarTitle"),
-                   "similarity": sem.get("semSimilarity"), "verdict": sem.get("semVerdict"),
-                   "reason": sem.get("semReason"), "count": sem.get("semSimilarCount")}
+    if sem is not None:
+        if isinstance(sem.get("semSimilar"), list):
+            similar = [{"url": x.get("url"), "verdict": x.get("verdict") or "", "similarity": x.get("similarity"),
+                        "score": x.get("score")}
+                       for x in sem["semSimilar"] if x.get("url")]
+        elif sem.get("semSimilarUrl") not in (None, "", "-") and sem.get("semVerdict"):
+            # crawls analysed before 1.2.3 kept only the closest page
+            similar = [{"url": sem.get("semSimilarUrl"), "verdict": sem.get("semVerdict") or "",
+                        "similarity": sem.get("semSimilarity")}]
+        else:
+            similar = []
     err = info.get("error") if info else None
     return {
         "url": matched,

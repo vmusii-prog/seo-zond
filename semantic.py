@@ -234,7 +234,7 @@ def analyze(store, settings, rows, progress=None, stop=None):
     langs = np.array([str(rows_by_url.get(u, {}).get("lang", "")) for u in urls])
     names = [_name(rows_by_url.get(u, {})) for u in urls]
     attrs = semdiff.SiteAttributes([_name(r) for r in rows_by_url.values()])
-    K = 10
+    K = 20          # nearest neighbours kept per page: every one above the threshold goes to semSimilar
 
     if progress:
         progress(f"Рахую схожість {n} сторінок...", 0, n)
@@ -266,7 +266,10 @@ def analyze(store, settings, rows, progress=None, stop=None):
                 continue
             key = (min(i, j), max(i, j))
             if key not in verdicts:
-                verdicts[key] = semdiff.verdict(names[key[0]], names[key[1]], attrs)
+                a, b = key
+                lex = semdiff.verdict(names[a], names[b], attrs)
+                verdicts[key] = semdiff.combined_verdict(lex, float(X[a] @ X[b]), thr, names[a], names[b],
+                                                         urls[a], urls[b], settings)
 
     # stage 3 (optional): AI judge on the uncertain pairs - search intent
     judged = 0
@@ -291,7 +294,7 @@ def analyze(store, settings, rows, progress=None, stop=None):
                     judged += 1
                     g = v["score"]
                     verdicts[(a, b)] = dict(verdicts[(a, b)], grade=g, label=semdiff.LABELS.get(g, ""),
-                                            reason=f"ШІ: {v['why']}", ai=True)
+                                            reason=f"ШІ: {v['why']} ({verdicts[(a, b)].get('score', 0)}%)", ai=True)
 
     # relevance to the site centroid (per language when same_lang)
     relevance = np.zeros(n, dtype=np.float32)
@@ -319,7 +322,7 @@ def analyze(store, settings, rows, progress=None, stop=None):
             cands.append((g, float(sim), int(j), v))
         real = [c for c in cands if c[0] >= 2]
         if real:
-            g, sim, j, v = max(real, key=lambda c: (c[0], c[1]))
+            g, sim, j, v = max(real, key=lambda c: (c[0], c[3].get("score") or 0, c[1]))
         elif cands:
             g, sim, j, v = max(cands, key=lambda c: c[1])
         else:
@@ -343,18 +346,24 @@ def analyze(store, settings, rows, progress=None, stop=None):
             "semSimilarUrl": urls[j] if j >= 0 and sim > 0 else "-",
             "semSimilarTitle": names[j] if j >= 0 and sim > 0 else "",
             "semSimilarity": round(max(sim, 0.0), 4),
+            "semScore": (v.get("score") if v else "") if (j >= 0 and sim > 0) else "",
             "semVerdict": label,
             "semReason": v["reason"] if v else "",
             "semSimilarCount": sum(1 for c in cands if c[0] >= 2),
             "semRelevance": round(float(relevance[i]), 4),
             "semFlag": " · ".join(flag),
+            # all similar pages above the threshold, most similar first (ZONDik shows the whole list)
+            "semSimilar": [{"url": urls[cj], "verdict": cv["label"] or "", "similarity": round(csim, 4),
+                            "score": cv.get("score")}
+                           for _cg, csim, cj, cv in sorted(cands, key=lambda c: (-(c[3].get("score") or 0), -c[1]))],
         }
     # pages left out (redirects, errors, noindex, canonicalised): clear any result of an earlier run and say why
     skip_counts = {}
     for u, (kind, why) in skipped.items():
         skip_counts[kind] = skip_counts.get(kind, 0) + 1
         out[u] = {"semSimilarUrl": "-", "semSimilarTitle": "", "semSimilarity": "", "semVerdict": "",
-                  "semReason": f"Не аналізувалась: {why}", "semSimilarCount": "", "semRelevance": "", "semFlag": ""}
+                  "semReason": f"Не аналізувалась: {why}", "semSimilarCount": "", "semRelevance": "", "semFlag": "", "semScore": "",
+                  "semSimilar": []}
     summary = {"pages": n, "skipped": len(skipped),
                "skippedBy": {SKIP_LABELS[k]: v for k, v in skip_counts.items()}, "similar": counts["dup"], "narrow": counts["narrow"], "variants": counts["variants"], "topic": counts["topic"],
                "low": counts["low"], "judged": judged, "threshold": thr, "lowThreshold": round(low_thr, 4),

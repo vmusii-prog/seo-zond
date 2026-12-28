@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 IS_WIN = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 SRC = Path(__file__).resolve().parent

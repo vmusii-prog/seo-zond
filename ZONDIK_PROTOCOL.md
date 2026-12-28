@@ -34,9 +34,9 @@ port.onMessage.addListener(msg => { /* msg.id — той самий id, що в 
  "error":null,"title":"…","canonical":"…","noindex_meta":false,"x_robots":null,
  "indexable":"Ні","index_reason":"не 200 (301)","click_depth":2,"path":["https://site.ua/","https://site.ua/cat"],
  "inlinks":14,"inlink_pages":9,"in_sitemap":true,"title_duplicates":{"count":2,"urls":["https://site.ua/c"]},
- "similar":{"url":"…","title":"…","similarity":0.93,"verdict":"Дубль","reason":"…","count":1},"recrawled_at":null}
+ "similar":[{"url":"https://site.ua/a-copy","verdict":"Дубль","similarity":0.97},{"url":"https://site.ua/a-red","verdict":"Уточнення","similarity":0.95}],"recrawled_at":null}
 ```
-`click_depth`: число, `"—"` (посилання не сканувались) або `"не знайдено"`. `chain` — порожній без редиректів; крок JS-редиректу має `"code":null,"via":"js"`. `in_sitemap`: `true` / `false` / `null` (sitemap не знайдено). `similar` — лише якщо в програмі запускали «Семантику».
+`click_depth`: число, `"—"` (посилання не сканувались) або `"не знайдено"`. `chain` — порожній без редиректів; крок JS-редиректу має `"code":null,"via":"js"`. `in_sitemap`: `true` / `false` / `null` (sitemap не знайдено). `similar` — масив усіх схожих сторінок вище порогу схожості (до 20 найближчих), від найбільшої ймовірності дубля: `{url, verdict, similarity, score}`, де `score` — ймовірність дубля 0–100. `null` — «Семантику» для цього сканування не запускали; `[]` — запускали, схожих немає. У скануваннях, проаналізованих до 1.2.3, у масиві лише одна найсхожіша сторінка.
 
 ## links
 `{"id":7,"type":"links","v":1,"urls":["https://site.ua/a","https://site.ua/x"],"offset":0}` →

@@ -178,6 +178,130 @@ class SiteAttributes:
         return best
 
 
+# ------------------------------------------------------------------ combined duplicate score
+
+DEFAULT_WEIGHTS = {"text": 40, "title": 20, "words": 20, "url": 20}
+_LANG_SEG = re.compile(r"^[a-z]{2}(-[a-z]{2})?$", re.I)
+
+
+def _trigrams(text):
+    t = " " + normalize(text) + " "
+    return {t[i:i + 3] for i in range(len(t) - 2)} if len(t) > 3 else set()
+
+
+def title_whole_sim(a, b):
+    """The whole title as one string: Dice over letter trigrams (catches merged / split words, abbreviations)."""
+    ga, gb = _trigrams(a), _trigrams(b)
+    if not ga or not gb:
+        return None
+    return 2 * len(ga & gb) / (len(ga) + len(gb))
+
+
+def title_words_sim(a, b):
+    """Share of words that match (word forms, typos, transliteration count as the same word)."""
+    ta, tb = tokens(a), tokens(b)
+    if not ta or not tb:
+        return None
+    matched, _oa, _ob = diff(ta, tb)
+    return len(matched) / max(len(ta), len(tb))
+
+
+def url_parents(url):
+    """Folders that hold the page: /women/dress/red -> [women, dress]; /women/dress/ -> [women]
+    (a category URL with a trailing slash is the page itself). Language prefixes (/uk/, /en-gb/) are skipped."""
+    path = str(url).split("://", 1)[-1]
+    path = path.split("/", 1)[1] if "/" in path else ""
+    path = path.split("?", 1)[0].split("#", 1)[0]
+    segs = [x for x in path.strip("/").split("/") if x]
+    if segs and _LANG_SEG.match(segs[0]):
+        segs = segs[1:]
+    return [x.lower() for x in segs[:-1]]
+
+
+def url_sim(url_a, url_b):
+    """-> (share of common parent folders or None when both pages lie in the site root, different top sections?)"""
+    pa, pb = url_parents(url_a), url_parents(url_b)
+    if not pa and not pb:
+        return None, False
+    common = 0
+    for x, y in zip(pa, pb):
+        if x != y:
+            break
+        common += 1
+    other_section = bool(pa and pb and pa[0] != pb[0])
+    return common / max(len(pa), len(pb)), other_section
+
+
+def text_part(cos, threshold):
+    """Cosine of embeddings -> 0..1 starting a little below the threshold (0.9 -> 0, 1.0 -> 1 for threshold 0.95)."""
+    base = max(0.0, min(threshold, 0.99) - 0.05)
+    return max(0.0, min(1.0, (cos - base) / (1 - base)))
+
+
+def dup_score(cos, threshold, name_a, name_b, url_a, url_b, weights=None):
+    """Combined probability of a duplicate, 0..100, and its parts.
+    Parts that cannot be measured (no title, both pages in the site root) are left out and the weights re-shared."""
+    w = dict(DEFAULT_WEIGHTS, **{k: v for k, v in (weights or {}).items() if v is not None})
+    us, other_section = url_sim(url_a, url_b)
+    parts = {"text": text_part(cos, threshold), "title": title_whole_sim(name_a, name_b),
+             "words": title_words_sim(name_a, name_b), "url": us}
+    num = den = 0.0
+    for k, v in parts.items():
+        if v is None or float(w.get(k, 0) or 0) <= 0:
+            continue
+        num += float(w[k]) * v
+        den += float(w[k])
+    score = round(100 * num / den) if den else 0
+    return score, parts, other_section
+
+
+def score_text(parts, url_a, url_b):
+    pct = lambda v: f"{round(v * 100)}%"
+    out = [f"текст {pct(parts['text'])}"]
+    if parts.get("title") is not None:
+        out.append(f"Title {pct(parts['title'])}")
+    if parts.get("words") is not None:
+        out.append(f"слова {pct(parts['words'])}")
+    if parts.get("url") is None:
+        out.append("URL: обидві в корені")
+    elif parts["url"] >= 1:
+        out.append("URL: та сама папка")
+    else:
+        out.append(f"URL: спільних папок {pct(parts['url'])}")
+    return " · ".join(out)
+
+
+def combined_verdict(lex, cos, threshold, name_a, name_b, url_a, url_b, settings=None):
+    """Lexical verdict + combined score -> final verdict.
+    Hard rules first: different numbers / attribute values -> 'Різні варіанти'; different top sections
+    (/women/… vs /child/…) -> never above 'Схожа тема'. Then the score decides."""
+    settings = settings or {}
+    weights = {k: settings.get(f"semWeight{k.capitalize()}") for k in DEFAULT_WEIGHTS}
+    dup_at = float(settings.get("semDupScore", 85) or 85)
+    prob_at = float(settings.get("semProbScore", 70) or 70)
+    score, parts, other_section = dup_score(cos, threshold, name_a, name_b, url_a, url_b, weights)
+    lex = lex or {"grade": None, "label": "", "reason": ""}
+    g, why = lex.get("grade"), lex.get("reason") or ""
+    if g == 1:
+        pass                                                    # numbers / attribute values differ
+    elif other_section:
+        pa, pb = url_parents(url_a), url_parents(url_b)
+        g = min(g if g is not None else 1.5, 1.5)
+        why = f"різні розділи: /{pa[0]}/ ≠ /{pb[0]}/" + (f"; {why}" if why else "")
+    elif g == 2:
+        if score >= dup_at and (parts.get("title") or 0) >= 0.9:
+            g, why = 2.5, f"майже та сама назва, {why}"
+    elif score >= dup_at:
+        g = 3 if g in (3, 2.5) else 2.5
+    elif score >= prob_at:
+        g = 2.5
+    else:
+        g = 1.5
+    detail = score_text(parts, url_a, url_b)
+    return dict(lex, grade=g, label=LABELS.get(g, ""), score=score, parts=parts,
+                reason=(f"{why} — " if why else "") + f"{score}%: {detail}")
+
+
 # ------------------------------------------------------------------ verdict
 
 def verdict(name_a, name_b, attrs):

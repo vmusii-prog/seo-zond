@@ -56,6 +56,9 @@ def _flatten_row(r):
     p = r.get("path")
     if isinstance(p, list):
         r["path"] = " → ".join(p)
+    sim = r.get("semSimilar")
+    if isinstance(sim, list):
+        r["semSimilar"] = " | ".join(f"{x.get('url')} ({x.get('verdict') or '—'}, {x.get('similarity')})" for x in sim)
     return r
 
 
